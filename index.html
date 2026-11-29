@@ -208,7 +208,7 @@
         .vocab-cat-btn.disabled:hover { transform: none; color: var(--text-main); }
         
         .az-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(45px, 1fr)); gap: 8px; margin-bottom: 20px; }
-        .az-btn { background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 8px; font-weight: bold; padding: 10px 0; cursor: pointer; transition: border-color 0.2s, background-color 0.2s; text-align: center;}
+        .az-btn { background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 8px; font-weight: bold; padding: 10px 0; cursor: pointer; transition: border-color 0.2s, background-color 0.2s; text-align: center; min-width: 0; width: 100%; display: flex; justify-content: center;}
         .az-btn:hover { border-color: var(--primary-color); color: var(--primary-color); }
         .az-btn.disabled { opacity: 0.2; cursor: not-allowed; }
 
@@ -398,7 +398,7 @@
             .flex-row { flex-direction: column; gap: 10px; }
             .vocab-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
             .vocab-cat-btn { padding: 15px 5px; font-size: 0.9em; }
-            .az-grid { grid-template-columns: repeat(6, 1fr); }
+            .az-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 6px; justify-items: center; }
             .fc-word { font-size: 1.6em; }
             .fc-nav { margin-bottom: 15px; }
             .fc-nav-btn { width: 40px; height: 40px; font-size: 1.1em; }
@@ -4620,7 +4620,7 @@
                     // Circular progress ring using conic-gradient
                     btn.style.background = 'transparent';
                     btn.style.border = 'none';
-                    btn.style.padding = '5px';
+                    btn.style.padding = '2px 0';
                     btn.innerHTML = `
                         <div style="
                             width: 50px; 
@@ -4651,7 +4651,7 @@
                     btn.disabled = true; 
                     btn.style.background = 'transparent';
                     btn.style.border = 'none';
-                    btn.style.padding = '5px';
+                    btn.style.padding = '2px 0';
                     btn.innerHTML = `
                         <div style="
                             width: 50px; 
