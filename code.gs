@@ -144,18 +144,62 @@ function verifyToken(username, token) {
     return true;
 }
 
+function generateEcpayCheckMacValue(paramsObj, hashKey, hashIV) {
+    const keys = Object.keys(paramsObj)
+        .filter(k => k !== 'CheckMacValue')
+        .sort((a, b) => {
+            const al = a.toLowerCase();
+            const bl = b.toLowerCase();
+            return al < bl ? -1 : (al > bl ? 1 : 0);
+        });
+    let str = 'HashKey=' + hashKey;
+    for (let i = 0; i < keys.length; i++) {
+        str += '&' + keys[i] + '=' + paramsObj[keys[i]];
+    }
+    str += '&HashIV=' + hashIV;
+
+    let encodedStr = encodeURIComponent(str).replace(/%20/g, '+').toLowerCase();
+    encodedStr = encodedStr
+        .replace(/%2d/g, '-')
+        .replace(/%5f/g, '_')
+        .replace(/%2e/g, '.')
+        .replace(/%21/g, '!')
+        .replace(/%2a/g, '*')
+        .replace(/%28/g, '(')
+        .replace(/%29/g, ')');
+
+    const signature = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, encodedStr, Utilities.Charset.UTF_8);
+    return signature.map(function(byte) {
+        const v = (byte < 0) ? 256 + byte : byte;
+        return ('0' + v.toString(16)).slice(-2);
+    }).join('').toUpperCase();
+}
+
 function doPost(e) {
     try {
         initializeSheets();
 
         // 攔截綠界 ECPay 伺服器付款結果通知 (Form URL-Encoded 格式)
         if (e && e.parameter && e.parameter.MerchantID && e.parameter.RtnCode !== undefined) {
-            const expectedMerchantId = PropertiesService.getScriptProperties().getProperty('ECPAY_MERCHANT_ID');
-            if (!expectedMerchantId) {
-                console.error('ECPay 回調驗證失敗：尚未設定 Script Properties 中的 ECPAY_MERCHANT_ID');
-                return ContentService.createTextOutput('0|ConfigError').setMimeType(ContentService.MimeType.TEXT);
+            const props = PropertiesService.getScriptProperties();
+            const expectedMerchantId = props.getProperty('ECPAY_MERCHANT_ID');
+            const hashKey = props.getProperty('ECPAY_HASH_KEY');
+            const hashIV = props.getProperty('ECPAY_HASH_IV');
+
+            if (!expectedMerchantId || !hashKey || !hashIV) {
+                console.error('ECPay 回調驗證失敗：缺少 Script Properties 設定 (ECPAY_MERCHANT_ID / ECPAY_HASH_KEY / ECPAY_HASH_IV)');
+                return ContentService.createTextOutput('0|ErrorMessage').setMimeType(ContentService.MimeType.TEXT);
             }
-            if (String(e.parameter.MerchantID) === String(expectedMerchantId) && String(e.parameter.RtnCode) === '1') {
+
+            const receivedMac = String(e.parameter.CheckMacValue || '').trim().toUpperCase();
+            const expectedMac = generateEcpayCheckMacValue(e.parameter, hashKey, hashIV);
+
+            if (String(e.parameter.MerchantID) !== String(expectedMerchantId) || !receivedMac || receivedMac !== expectedMac) {
+                console.error('ECPay 回調 CheckMacValue 驗簽失敗');
+                return ContentService.createTextOutput('0|ErrorMessage').setMimeType(ContentService.MimeType.TEXT);
+            }
+
+            if (String(e.parameter.RtnCode) === '1') {
                 const username = e.parameter.CustomField1;
                 const plan = e.parameter.CustomField2;
                 const cycle = e.parameter.CustomField3;
@@ -183,7 +227,7 @@ function doPost(e) {
         const data = request.data || {};
         let result = {};
 
-        const protectedActions = ['saveQuizResult', 'updateUserCredentials', 'bindLine', 'unbindLine', 'updateApiKey', 'toggleFavorite', 'uploadAvatarToDrive', 'aiDictionary', 'aiEssayGrading', 'aiMockExamGrading', 'aiTutor', 'createTeam', 'joinTeam', 'leaveTeam', 'syncChat', 'syncDM', 'sendDM', 'syncVocabProgress', 'createOrder'];
+        const protectedActions = ['saveQuizResult', 'updateUserCredentials', 'bindLine', 'unbindLine', 'updateApiKey', 'toggleFavorite', 'uploadAvatarToDrive', 'aiDictionary', 'aiEssayGrading', 'aiMockExamGrading', 'aiTutor', 'createTeam', 'joinTeam', 'leaveTeam', 'syncChat', 'syncDM', 'sendDM', 'syncVocabProgress', 'createOrder', 'createPost', 'likePost', 'commentPost', 'toggleCommentLike', 'getMyInbox', 'manageTeamAdmin', 'kickTeamMember', 'togglePushPref'];
         if (protectedActions.includes(action)) {
             if (!verifyToken(data.username, data.sessionToken)) { 
                 return output.setContent(JSON.stringify({ success: false, message: '登入驗證失效，請重新登入。' })); 

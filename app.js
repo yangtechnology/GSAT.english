@@ -9,7 +9,7 @@
         ids.forEach((id) => {
             const btn = document.getElementById(id);
             if (btn) {
-                btn.style.display = visible ? 'flex' : 'none';
+                btn.style.display = visible ? 'block' : 'none';
             }
         });
     }
