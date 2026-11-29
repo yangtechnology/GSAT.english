@@ -99,17 +99,17 @@
         
         .hamburger-btn { display: block; background: none; border: none; font-size: 1.8em; color: var(--text-main); cursor: pointer; padding: 0 5px; }
 
-        .nav-menu-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(2px); z-index: 1000; opacity: 0; transition: opacity 0.3s ease; }
-        .nav-menu-overlay.show { display: block; opacity: 1; }
-        .nav-menu { position: fixed; top: 0; right: -320px; width: 320px; height: 100%; background: var(--nav-bg); backdrop-filter: blur(10px); display: flex; flex-direction: column; align-items: stretch; padding: 0 0 15px 0; box-shadow: -4px 0 15px rgba(0,0,0,0.1); z-index: 1001; transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1); overflow-y: auto; }
-        .nav-menu.show { right: 0; }
+        .nav-menu-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.45); z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+        .nav-menu-overlay.show { opacity: 1; pointer-events: auto; }
+        .nav-menu { position: fixed; top: 0; right: 0; width: 320px; height: 100%; background: var(--card-bg); display: flex; flex-direction: column; align-items: stretch; padding: 0 0 15px 0; box-shadow: -4px 0 15px rgba(0,0,0,0.1); z-index: 1001; transform: translateX(100%); will-change: transform; transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); overflow-y: auto; }
+        .nav-menu.show { transform: translateX(0); }
         .nav-menu > * { flex-shrink: 0; }
         .nav-menu-header { display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid var(--border-color); background: var(--bg-color); position: sticky; top: 0; z-index: 10; flex-shrink: 0; }
         .nav-info { display: flex; align-items: center; gap: 8px; }
         .close-menu-btn { background: none; border: none; font-size: 1.5em; color: var(--text-muted); cursor: pointer; padding: 5px; transition: color 0.2s; }
         .close-menu-btn:hover { color: var(--danger-color); }
-        .nav-btn { background: none; border: none; color: var(--text-muted); font-weight: 600; cursor: pointer; transition: background-color 0.2s, border-color 0.2s, transform 0.2s, opacity 0.2s; white-space: nowrap; padding: 16px 20px; text-align: left; border-radius: 0; font-size: 1.05em; border-bottom: 1px solid var(--border-color); flex-shrink: 0; }
-        .nav-btn:hover { background-color: var(--border-color); color: var(--primary-color); padding-left: 25px;}
+        .nav-btn { background: none; border: none; color: var(--text-muted); font-weight: 600; cursor: pointer; transition: background-color 0.2s, border-color 0.2s, opacity 0.2s; white-space: nowrap; padding: 16px 20px; text-align: left; border-radius: 0; font-size: 1.05em; border-bottom: 1px solid var(--border-color); flex-shrink: 0; }
+        .nav-btn:hover { background-color: var(--border-color); color: var(--primary-color); }
 
         details.nav-group summary { padding: 16px 20px; font-weight: 800; color: var(--primary-color); cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); background: var(--bg-color); font-size: 1.15em; letter-spacing: 1px; transition: background-color 0.2s, opacity 0.2s; user-select: none;}
         details.nav-group summary:hover { color: var(--primary-hover); background: rgba(0,0,0,0.02); }
@@ -120,7 +120,7 @@
         details.nav-group .nav-group-items { display: flex; flex-direction: column; background: rgba(0,0,0,0.02); }
         body.dark-mode details.nav-group .nav-group-items { background: rgba(255,255,255,0.02); }
         details.nav-group .nav-btn { border-bottom: none; border-left: 3px solid transparent; padding-left: 25px; }
-        details.nav-group .nav-btn:hover { border-left-color: var(--primary-color); padding-left: 30px; background: rgba(0,0,0,0.04); }
+        details.nav-group .nav-btn:hover { border-left-color: var(--primary-color); background: rgba(0,0,0,0.04); }
         body.dark-mode details.nav-group .nav-btn:hover { background: rgba(255,255,255,0.05); }
 
         .main-content { flex: 1; display: flex; justify-content: center; align-items: flex-start; padding: 60px 20px; overflow: visible !important; }
@@ -406,7 +406,7 @@
             .theme-toggle-float { bottom: 20px; right: 20px; width: 45px; height: 45px; font-size: 1.2em; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
             .exam-timer-bar { padding: 12px 15px; top: 0 !important; }
             .exam-timer-text { font-size: 1.5em; }
-            .nav-menu { width: 100%; right: -100%; }
+            .nav-menu { width: 100%; }
 
             .splash-logo { font-size: 15vw; letter-spacing: -1px; width: 100%; text-align: center; white-space: nowrap; }
             .splash-subtitle { font-size: 3vw; letter-spacing: 5px; }
@@ -470,16 +470,6 @@
             width: 100%;
             line-height: 1.5;
             flex-shrink: 0;
-        }
-        .premium-vip-sidebar::after {
-            content: '';
-            position: absolute;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(245, 158, 11, 0.2), transparent);
-            transform: translateX(-150%) skewX(-25deg);
-            will-change: transform;
-            animation: vipShine 3s infinite;
         }
 
         @keyframes vipShine {
@@ -2853,6 +2843,13 @@
                 document.getElementById('quickLevel').classList.add('level-up-anim'); setTimeout(() => document.getElementById('quickLevel').classList.remove('level-up-anim'), 1500);
             }
             AppState.profile.level = level; AppState.profile.targetYear = resProf.targetYear;
+
+            if (AppState.auth.user) {
+                const navWelcomeEl = document.getElementById('navWelcome');
+                if (navWelcomeEl) navWelcomeEl.textContent = AppState.auth.user;
+                const quickNameEl = document.getElementById('quickName');
+                if (quickNameEl) quickNameEl.textContent = AppState.auth.user;
+            }
 
             document.getElementById('quickLevel').textContent = `Lv. ${level}`; 
             document.getElementById('quickXP').textContent = `${xp} XP`;
