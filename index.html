@@ -2557,12 +2557,12 @@
 
         
         function handleCoreNav(targetView) {
+            const isGuest = localStorage.getItem('currentUser') === 'Guest';
+            if (isGuest && (targetView === 'reviewPage' || targetView === 'pastExamsView' || targetView === 'aiEssayView')) {
+                Swal.fire('權限不足', '此功能僅開放給註冊會員或 VIP，請先註冊或登入！', 'warning');
+                return;
+            }
             if (targetView === 'reviewPage') {
-                const isGuest = localStorage.getItem('currentUser') === 'Guest';
-                if (isGuest) {
-                    Swal.fire('權限不足', '此功能僅開放給註冊會員或 VIP，請先註冊或登入！', 'warning');
-                    return;
-                }
                 if (QuotaManager.getPlan() === 'Basic') {
                     QuotaManager.showUpgradePrompt('錯題記憶', '專屬錯題本、複習排程，事半功倍！');
                     return;

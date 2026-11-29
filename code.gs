@@ -1170,7 +1170,6 @@ function saveQuizResult(username, quizSubmissionData, isReviewMode) {
         }
 
         summarySheet.getRange(row, 2, 1, 6).setValues([[newAns, newCorr, new Date(), avatar, obsoleteStreak, obsoleteMedal]]); 
-        summarySheet.getRange(row, 11).setValue(new Date()); 
         summarySheet.getRange(row, 12).setValue(newXP); 
         summarySheet.getRange(row, 16).setValue(JSON.stringify(activityLog)); 
     } catch (e) { 
