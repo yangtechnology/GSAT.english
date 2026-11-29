@@ -148,9 +148,14 @@ function doPost(e) {
     try {
         initializeSheets();
 
-        // 🟢 攔截綠界 ECPay 伺服器付款結果通知 (Form URL-Encoded 格式)
+        // 攔截綠界 ECPay 伺服器付款結果通知 (Form URL-Encoded 格式)
         if (e && e.parameter && e.parameter.MerchantID && e.parameter.RtnCode !== undefined) {
-            if (String(e.parameter.RtnCode) === '1') {
+            const expectedMerchantId = PropertiesService.getScriptProperties().getProperty('ECPAY_MERCHANT_ID');
+            if (!expectedMerchantId) {
+                console.error('ECPay 回調驗證失敗：尚未設定 Script Properties 中的 ECPAY_MERCHANT_ID');
+                return ContentService.createTextOutput('0|ConfigError').setMimeType(ContentService.MimeType.TEXT);
+            }
+            if (String(e.parameter.MerchantID) === String(expectedMerchantId) && String(e.parameter.RtnCode) === '1') {
                 const username = e.parameter.CustomField1;
                 const plan = e.parameter.CustomField2;
                 const cycle = e.parameter.CustomField3;
@@ -181,7 +186,7 @@ function doPost(e) {
         const protectedActions = ['saveQuizResult', 'updateUserCredentials', 'bindLine', 'unbindLine', 'updateApiKey', 'toggleFavorite', 'uploadAvatarToDrive', 'aiDictionary', 'aiEssayGrading', 'aiMockExamGrading', 'aiTutor', 'createTeam', 'joinTeam', 'leaveTeam', 'syncChat', 'syncDM', 'sendDM', 'syncVocabProgress', 'createOrder'];
         if (protectedActions.includes(action)) {
             if (!verifyToken(data.username, data.sessionToken)) { 
-                return output.setContent(JSON.stringify({ success: false, message: '🔒 登入驗證失效，請重新登入！' })); 
+                return output.setContent(JSON.stringify({ success: false, message: '登入驗證失效，請重新登入。' })); 
             }
         }
 
@@ -314,10 +319,16 @@ function createOrder(username, plan, cycle, promoCode) {
         return { success: true, isFreeUpgrade: true, finalPrice: 0 };
     }
                             
-    // 🟢 綠界機密金鑰
-    const merchantID = '3483236';
-    const hashKey = 'nCZhD700W4RMdnTz';
-    const hashIV = 'eeppE14qUiAPM5WE';
+    // 綠界機密金鑰：嚴格由 Google Apps Script 指令碼屬性讀取（不保留明文預設值）
+    const props = PropertiesService.getScriptProperties();
+    const merchantID = props.getProperty('ECPAY_MERCHANT_ID');
+    const hashKey = props.getProperty('ECPAY_HASH_KEY');
+    const hashIV = props.getProperty('ECPAY_HASH_IV');
+
+    if (!merchantID || !hashKey || !hashIV) {
+        console.error('createOrder 失敗：缺少 ECPay 指令碼屬性 (ECPAY_MERCHANT_ID / ECPAY_HASH_KEY / ECPAY_HASH_IV)');
+        return { success: false, message: '金流系統尚未完成設定，請聯絡系統管理員。' };
+    }
     
     const tradeNo = "VM" + new Date().getTime(); 
     const tradeDate = Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy/MM/dd HH:mm:ss");
@@ -416,10 +427,15 @@ function getCleanWordsData() {
         .map(row => [row[0] ? row[0].toString().trim() : '', row[1], row[2], row[3]]); 
 }
 
-// 🚀 修復 LINE 登入與綁定回傳
+// LINE 登入與綁定回傳處理
 function handleLineCallback(code, state, currentUsername) {
     try {
         var redirectUri = "https://vocab.yangtechnology.com/";
+        var lineClientSecret = PropertiesService.getScriptProperties().getProperty('LINE_CLIENT_SECRET');
+        if (!lineClientSecret) {
+            console.error('handleLineCallback 失敗：尚未設定 Script Properties 中的 LINE_CLIENT_SECRET');
+            return { success: false, message: 'LINE 登入服務尚未完成設定，請聯絡系統管理員。' };
+        }
         
         // 取得 LINE 的 Token
         var tokenResponse = UrlFetchApp.fetch("https://api.line.me/oauth2/v2.1/token", {
@@ -429,7 +445,7 @@ function handleLineCallback(code, state, currentUsername) {
                 "code": code,
                 "redirect_uri": redirectUri,
                 "client_id": "2011878497",
-                "client_secret": "3d7c605dbb48b8dea47b7ea167c1ec87" 
+                "client_secret": lineClientSecret
             }
         });
         var tokenData = JSON.parse(tokenResponse.getContentText());
@@ -585,7 +601,7 @@ function createTeam(username, teamName) {
         const row = findUserRow(USER_SUMMARY_SHEET_NAME, username);
         if (row !== -1) summarySheet.getRange(row, 17).setValue(teamName);
         
-        pushSystemMessage(teamName, `🎉 恭喜！${username} 建立了戰隊「${teamName}」！快把代碼分享出去吧！`);
+        pushSystemMessage(teamName, `${username} 已建立戰隊「${teamName}」。`);
         return { success: true, message: `戰隊「${teamName}」建立成功！`, code: code, teamName: teamName };
     } catch(e) { return { success: false, message: e.message }; 
     } finally { lock.releaseLock(); }
@@ -607,7 +623,7 @@ function joinTeam(username, teamCode) {
         if (row === -1) return { success: false, message: "找不到使用者" };
         summarySheet.getRange(row, 17).setValue(targetTeamName); 
         
-        pushSystemMessage(targetTeamName, `👋 歡迎戰友 ${username} 加入戰隊！`);
+        pushSystemMessage(targetTeamName, `${username} 已加入戰隊。`);
         return { success: true, message: `成功加入戰隊：${targetTeamName}`, teamName: targetTeamName };
     } catch(e) { return { success: false, message: e.message }; 
     } finally { lock.releaseLock(); }
@@ -666,7 +682,7 @@ function leaveTeam(username) {
         if (row !== -1) {
             const teamName = summarySheet.getRange(row, 17).getValue();
             summarySheet.getRange(row, 17).setValue('');
-            if(teamName) pushSystemMessage(teamName, `👋 ${username} 退出了戰隊。`);
+            if(teamName) pushSystemMessage(teamName, `${username} 已退出戰隊。`);
             cleanupEmptyTeams();
             return { success: true, message: "已成功退出戰隊。" };
         }
@@ -870,7 +886,7 @@ function buildQuizResponse(finalQuizWords, allWordsData, quizTypeStr) {
         
         return { id: index, qType: qType, questionText: questionText, correctWord: correctWord, correctMeaning: correctMeaning, level: level, instruction: instruction, options: options, correctAnswer: correctAnswer }; 
     }); 
-    return { questions: getRandomElements(questions, questions.length), totalQuestions: questions.length }; 
+    return { success: true, questions: getRandomElements(questions, questions.length), totalQuestions: questions.length }; 
 }
 
 // 🚀 計算打卡天數
@@ -964,24 +980,35 @@ function saveQuizResult(username, quizSubmissionData, isReviewMode) {
         let newCorr = (parseInt(totalCorr) || 0) + addCorr; 
         let newXP = (parseInt(currentXP) || 0) + addXP;
 
-        // --- PRO 連續打卡解鎖 ---
+        // --- 連續打卡方案獎勵（若已是 Ultra 方案則保留原方案並僅展延到期日） ---
         if (isFirstQuizToday && addXP > 0) {
             let currentStreak = getStreak(activityLog); 
             if (currentStreak === 7 || currentStreak % 25 === 0) {
+                 let nowDate = new Date();
                  let currentPlan = allData[row - 1][18] || 'Basic'; 
+                 let currentCycle = allData[row - 1][19] || '';
                  let currentExpiry = allData[row - 1][20]; 
-                 let newExpiry = new Date();
+                 let newExpiry = new Date(nowDate.getTime());
+
+                 if (currentPlan !== 'Basic' && currentExpiry) {
+                     let parsedExpiry = new Date(currentExpiry);
+                     if (!isNaN(parsedExpiry.getTime()) && parsedExpiry > nowDate) {
+                         newExpiry = parsedExpiry;
+                     }
+                 }
                  
                  if (currentStreak === 7) {
                      streakRewardFlag = 7;
-                     if (currentPlan !== 'Basic' && currentExpiry) { newExpiry = new Date(currentExpiry); }
-                     newExpiry.setDate(newExpiry.getDate() + 1); // 24小時
+                     newExpiry.setDate(newExpiry.getDate() + 1); // 延長 24 小時
                  } else if (currentStreak % 25 === 0) {
                      streakRewardFlag = 25;
-                     if (currentPlan !== 'Basic' && currentExpiry) { newExpiry = new Date(currentExpiry); }
-                     newExpiry.setDate(newExpiry.getDate() + 30); // 30天
+                     newExpiry.setDate(newExpiry.getDate() + 30); // 延長 30 天
                  }
-                 summarySheet.getRange(row, 19, 1, 3).setValues([['Pro', 'streak_reward', newExpiry]]);
+
+                 let isUltra = (currentPlan === 'Ultra' || currentPlan === '旗艦版');
+                 let nextPlan = isUltra ? currentPlan : 'Pro';
+                 let nextCycle = isUltra ? (currentCycle || 'streak_reward') : 'streak_reward';
+                 summarySheet.getRange(row, 19, 1, 3).setValues([[nextPlan, nextCycle, newExpiry]]);
             }
         }
 
@@ -1304,6 +1331,10 @@ function refundQuota(username, actionType) {
 }
 
 function callGeminiAPI(prompt, apiKey, isJsonMode = false) {
+    if (!apiKey) {
+        console.error('callGeminiAPI 失敗：未設定 GEMINI_KEY');
+        throw new Error('AI 服務尚未完成設定，請聯絡系統管理員。');
+    }
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
     const payload = { contents: [{ parts: [{ text: prompt }] }] };
     if (isJsonMode) payload.generationConfig = { responseMimeType: "application/json" };
@@ -1311,11 +1342,11 @@ function callGeminiAPI(prompt, apiKey, isJsonMode = false) {
     for (let retry = 0; retry < 3; retry++) {
         const response = UrlFetchApp.fetch(url, options); const json = JSON.parse(response.getContentText());
         if (json.error) { if (json.error.code === 429 || json.error.code === 503) { Utilities.sleep(3000 * (retry + 1)); continue; } throw new Error(json.error.message); }
-        if (!json.candidates || json.candidates.length === 0 || !json.candidates[0].content) throw new Error("AI 拒絕作答。");
+        if (!json.candidates || json.candidates.length === 0 || !json.candidates[0].content) throw new Error("AI 無法產生回應，請稍後再試。");
         let text = json.candidates[0].content.parts[0].text;
-        if (isJsonMode) { try { return JSON.parse(text); } catch(e) { throw new Error("JSON 格式爆了：" + e.message); } }
+        if (isJsonMode) { try { return JSON.parse(text); } catch(e) { throw new Error("JSON 格式解析失敗：" + e.message); } }
         return text;
-    } throw new Error("AI 處理太頻繁！");
+    } throw new Error("AI 請求過於頻繁，請稍後再試。");
 }
 
 function aiDictionary(username, word) { 
@@ -1689,12 +1720,12 @@ function manageTeamAdmin(teamName, username, targetUser, adminAction) {
         if (adminAction === 'promote') {
             if (admin2 && admin2 !== targetUser) return { success: false, message: '目前已有一位副管理員，請先解除原有副管理員再升級他人' };
             teamsSheet.getRange(targetRow, 5).setValue(targetUser); // Col 5 is Admin2
-            pushSystemMessage(teamName, `📢 創立者 ${admin1} 已將 ${targetUser} 升級為副管理員！`);
-            return { success: true, message: `已將 ${targetUser} 升級為副管理員` };
+            pushSystemMessage(teamName, `創立者 ${admin1} 已將 ${targetUser} 設為副管理員。`);
+            return { success: true, message: `已將 ${targetUser} 設為副管理員` };
         } else if (adminAction === 'demote') {
             if (admin2 !== targetUser) return { success: false, message: '該使用者並非副管理員' };
             teamsSheet.getRange(targetRow, 5).setValue('');
-            pushSystemMessage(teamName, `📢 創立者 ${admin1} 已將 ${targetUser} 解除副管理員職務`);
+            pushSystemMessage(teamName, `創立者 ${admin1} 已解除 ${targetUser} 的副管理員職務。`);
             return { success: true, message: `已解除 ${targetUser} 的副管理員權限` };
         }
         return { success: false, message: '無效的操作' };
@@ -1771,12 +1802,12 @@ function kickTeamMember(teamName, username, targetUser) {
                 teamsSheet.getRange(targetRow, 5).setValue('');
             }
             
-            pushSystemMessage(teamName, `🚨 管理員已將 ${targetUser} 踢出戰隊`);
-            return { success: true, message: `已將 ${targetUser} 踢出戰隊` };
+            pushSystemMessage(teamName, `管理員已將 ${targetUser} 移出戰隊。`);
+            return { success: true, message: `已將 ${targetUser} 移出戰隊` };
         } else {
             // 需要雙重確認
             teamsSheet.getRange(targetRow, 6).setValue(JSON.stringify(kickReq));
-            pushSystemMessage(teamName, `🚨 管理員 ${username} 已發起踢除 ${targetUser} 的請求 (需所有管理員同意)`);
+            pushSystemMessage(teamName, `管理員 ${username} 已發起移出 ${targetUser} 的申請（需所有管理員同意）。`);
             return { success: true, message: `已發起踢除請求，等待另一位管理員同意` };
         }
         
@@ -2073,17 +2104,17 @@ function syncDM(username, otherUser, type, payload) {
 }
 
 // ==========================================
-// 🚀 LINE 每日推播通知 (手動設定觸發器)
+// LINE 每日推播通知 (手動設定觸發器)
 // ==========================================
 function sendDailyPushNotifications() {
     const usersSheet = ss.getSheetByName(USERS_SHEET_NAME);
     const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME);
     const uData = usersSheet.getDataRange().getValues();
     const sData = summarySheet.getDataRange().getValues();
-    const channelToken = scriptProps.getProperty('LINE_CHANNEL_TOKEN') || 'Uxdm520DRvL5r2uuqp5dRwfnBVSzC5PAxoJf/6lGHKfb6vGwGCtYEKUkQDORLyqLujrfPc8Sk9WQBWa/PdIxQS5Bb0lFzi/mNOTsotq2qm8nZKtYheSq+mVStxLoU8lC2DfELj/G3ZM2HKIts6nGOAdB04t89/1O/w1cDnyilFU=';
+    const channelToken = PropertiesService.getScriptProperties().getProperty('LINE_CHANNEL_TOKEN');
     
     if (!channelToken) {
-        console.error('尚未設定 LINE_CHANNEL_TOKEN，無法發送推播！');
+        console.error('尚未設定 Script Properties 中的 LINE_CHANNEL_TOKEN，無法發送推播。');
         return;
     }
 
@@ -2114,18 +2145,18 @@ function sendDailyPushNotifications() {
             let sInfo = summaryMap[username] || { plan: 'Basic', streak: 0 };
             
             let titleText = sInfo.plan === 'Basic' 
-                ? '💡 早安 ' + username + '！'
-                : '💡 早安尊貴的 ' + sInfo.plan + ' 會員 (' + username + ')！';
+                ? '早安，' + username
+                : '早安，' + username + '（' + sInfo.plan + ' 會員）';
                 
-            let streakDesc = sInfo.streak > 0 ? '🔥 ' + sInfo.streak + ' 天' : '尚未開始';
+            let streakDesc = sInfo.streak > 0 ? sInfo.streak + ' 天' : '尚未開始';
             
             let contentsArray = [
                 {
                     "type": "box",
                     "layout": "horizontal",
                     "contents": [
-                        { "type": "text", "text": "連續打卡天數", "size": "sm", "color": "#888888", "flex": 2 },
-                        { "type": "text", "text": streakDesc, "size": "sm", "color": (sInfo.streak > 0 ? "#ff4500" : "#888888"), "weight": "bold", "align": "end", "flex": 1 }
+                        { "type": "text", "text": "連續學習天數", "size": "sm", "color": "#64748B", "flex": 2 },
+                        { "type": "text", "text": streakDesc, "size": "sm", "color": (sInfo.streak > 0 ? "#0066FF" : "#64748B"), "weight": "bold", "align": "end", "flex": 1 }
                     ]
                 }
             ];
@@ -2136,8 +2167,8 @@ function sendDailyPushNotifications() {
                     "layout": "horizontal",
                     "margin": "md",
                     "contents": [
-                        { "type": "text", "text": "今日免費測驗額度", "size": "sm", "color": "#888888", "flex": 2 },
-                        { "type": "text", "text": "50 題", "size": "sm", "color": "#3b82f6", "weight": "bold", "align": "end", "flex": 1 }
+                        { "type": "text", "text": "今日測驗額度", "size": "sm", "color": "#64748B", "flex": 2 },
+                        { "type": "text", "text": "50 題", "size": "sm", "color": "#0066FF", "weight": "bold", "align": "end", "flex": 1 }
                     ]
                 });
             } else {
@@ -2146,8 +2177,8 @@ function sendDailyPushNotifications() {
                     "layout": "horizontal",
                     "margin": "md",
                     "contents": [
-                        { "type": "text", "text": "今日測驗額度", "size": "sm", "color": "#888888", "flex": 2 },
-                        { "type": "text", "text": "無限 ♾️", "size": "sm", "color": "#3b82f6", "weight": "bold", "align": "end", "flex": 1 }
+                        { "type": "text", "text": "今日測驗額度", "size": "sm", "color": "#64748B", "flex": 2 },
+                        { "type": "text", "text": "無上限", "size": "sm", "color": "#0066FF", "weight": "bold", "align": "end", "flex": 1 }
                     ]
                 });
                 
@@ -2158,9 +2189,9 @@ function sendDailyPushNotifications() {
                     if (diffDays >= 0 && diffDays <= 5) {
                         contentsArray.push({
                             "type": "text",
-                            "text": "⏳ 提醒您，您的方案將於 " + diffDays + " 天後到期，別忘了續約喔！",
+                            "text": "方案到期提醒：您的方案將於 " + diffDays + " 天後到期，請留意續約時間。",
                             "size": "xs",
-                            "color": "#eab308",
+                            "color": "#D97706",
                             "wrap": true,
                             "margin": "lg",
                             "weight": "bold"
@@ -2176,13 +2207,13 @@ function sendDailyPushNotifications() {
                     "type": "box",
                     "layout": "vertical",
                     "contents": [
-                        { "type": "text", "text": "Vocab Nexus", "weight": "bold", "color": "#3b82f6", "size": "sm" },
-                        { "type": "text", "text": "每日打卡提醒", "weight": "bold", "size": "xl", "margin": "md" },
-                        { "type": "text", "text": titleText, "size": "sm", "color": "#555555", "wrap": true, "margin": "lg", "weight": "bold" },
-                        { "type": "separator", "margin": "xl" },
+                        { "type": "text", "text": "VOCAB NEXUS", "weight": "bold", "color": "#0066FF", "size": "xs" },
+                        { "type": "text", "text": "每日學習提醒", "weight": "bold", "size": "xl", "color": "#0F172A", "margin": "sm" },
+                        { "type": "text", "text": titleText, "size": "sm", "color": "#334155", "wrap": true, "margin": "md", "weight": "bold" },
+                        { "type": "separator", "margin": "xl", "color": "#E2E8F0" },
                         { "type": "box", "layout": "vertical", "margin": "xl", "spacing": "sm", "contents": contentsArray },
-                        { "type": "separator", "margin": "xl" },
-                        { "type": "text", "text": "⚠️ 溫馨提醒：別忘了去「錯題本」複習曾經答錯的單字，針對弱點加強才是進步的關鍵！", "wrap": true, "size": "xs", "color": "#aaaaaa", "margin": "xl" }
+                        { "type": "separator", "margin": "xl", "color": "#E2E8F0" },
+                        { "type": "text", "text": "建議每日固定完成錯題記憶排程複習，以間隔重複強化長期記憶。", "wrap": true, "size": "xs", "color": "#64748B", "margin": "xl" }
                     ]
                 },
                 "footer": {
@@ -2196,21 +2227,16 @@ function sendDailyPushNotifications() {
                             "contents": [
                                 {
                                     "type": "text",
-                                    "text": "🚀 點擊開啟 Vocab Nexus",
-                                    "color": "#ffffff",
+                                    "text": "前往 Vocab Nexus",
+                                    "color": "#FFFFFF",
                                     "align": "center",
                                     "weight": "bold",
                                     "size": "md"
                                 }
                             ],
                             "paddingAll": "12px",
-                            "background": {
-                                "type": "linearGradient",
-                                "angle": "90deg",
-                                "startColor": "#3b82f6",
-                                "endColor": "#6366f1"
-                            },
-                            "cornerRadius": "100px",
+                            "backgroundColor": "#0066FF",
+                            "cornerRadius": "8px",
                             "action": {
                                 "type": "uri",
                                 "label": "前往 Vocab Nexus",

@@ -1,15 +1,17 @@
 {
   "name": "Vocab Nexus",
   "short_name": "Vocab Nexus",
+  "description": "學測英文單字記憶、歷屆試題模擬與 AI 輔助學習平台",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#3b82f6",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0066FF",
   "icons": [
     {
-      "src": "icon.jpg",
+      "src": "./icon.png",
       "sizes": "192x192 512x512",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

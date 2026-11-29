@@ -1,28 +1,32 @@
-// sw.js
+// Vocab Nexus Service Worker
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/6.4.1/workbox-sw.js');
 
 if (workbox) {
-  // 快取主頁面與資源 (HTML, CSS, JS)
+  // Cache primary application shell assets (HTML, CSS, JS)
   workbox.routing.registerRoute(
-    ({request}) => request.destination === 'document' || request.destination === 'script' || request.destination === 'style',
+    ({ request }) =>
+      request.destination === 'document' ||
+      request.destination === 'script' ||
+      request.destination === 'style',
     new workbox.strategies.StaleWhileRevalidate({
-      cacheName: 'static-resources',
+      cacheName: 'vocab-nexus-static-v2',
     })
   );
 
-  // 快取圖片與字體 (Cache First)
+  // Cache images and web fonts (Cache First)
   workbox.routing.registerRoute(
-    ({request}) => request.destination === 'image' || request.destination === 'font',
+    ({ request }) =>
+      request.destination === 'image' || request.destination === 'font',
     new workbox.strategies.CacheFirst({
-      cacheName: 'image-font-cache',
+      cacheName: 'vocab-nexus-media-v2',
       plugins: [
         new workbox.expiration.ExpirationPlugin({
-          maxEntries: 50,
-          maxAgeSeconds: 30 * 24 * 60 * 60, // 30 天
+          maxEntries: 60,
+          maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
         }),
       ],
     })
   );
 } else {
-  console.log("Workbox 載入失敗 😬");
+  console.warn('Vocab Nexus SW: Workbox failed to load.');
 }
