@@ -1,0 +1,2246 @@
+// ===============================================
+// 🚀 VocabMaster 後端核心引擎 (相容舊帳號升級版 - 全方位修復版)
+// ===============================================
+const QUIZ_DATA_SHEET_NAME = 'Words';
+const USERS_SHEET_NAME = 'Users';
+const USER_SUMMARY_SHEET_NAME = 'UserSummary'; 
+const FAVORITES_SHEET_NAME = 'Favorites'; 
+const AI_CACHE_SHEET_NAME = 'AiCache'; 
+const SYSTEM_CONFIG_SHEET_NAME = 'SystemConfig'; 
+const PROMO_CODES_SHEET_NAME = 'PromoCodes';
+const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+const scriptProps = PropertiesService.getScriptProperties();
+const SYSTEM_GEMINI_KEY = scriptProps.getProperty('GEMINI_KEY');
+const SYSTEM_SALT = scriptProps.getProperty('SYSTEM_SALT') || "VocabMaster_Secret_v1";
+
+function getTaipeiNow() {
+    const taipeiString = Utilities.formatDate(new Date(), "Asia/Taipei", "MM/dd/yyyy HH:mm:ss");
+    return new Date(taipeiString);
+}
+
+function getTaipeiDateString() { 
+    return Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd"); 
+}
+
+function getCurrentSeason() {
+    let now = getTaipeiNow(); 
+    return (now.getMonth() >= 1) ? (now.getFullYear() - 1911) + 1 : (now.getFullYear() - 1911);
+}
+
+function initializeSheets() {
+    let summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME);
+    if (!summarySheet) summarySheet = ss.insertSheet(USER_SUMMARY_SHEET_NAME);
+    
+    const currentHeaders = summarySheet.getRange('A1:U1').getValues()[0];
+    if (!currentHeaders[16]) {
+        summarySheet.getRange('A1:U1').setValues([['Username', 'TotalAnswered', 'TotalCorrect', 'LastQuizTime', 'Avatar', 'Streak_Obsolete', 'Medal_Obsolete', 'CustomAPIKey', 'TutorCount', 'EssayCount', 'LastApiDate', 'TotalXP', 'TargetYear', 'HistoricalBadges', 'AvatarFrame', 'ActivityLog', 'TeamName', 'VocabProgress', 'Plan', 'Cycle', 'PlanExpiry']]).setFontWeight('bold');
+    }
+
+    ['Words', 'Users', 'Favorites', 'AiCache', 'SystemConfig', 'Feedback', PROMO_CODES_SHEET_NAME].forEach(name => {
+        if (!ss.getSheetByName(name)) ss.insertSheet(name);
+    });
+
+    let promoSheet = ss.getSheetByName(PROMO_CODES_SHEET_NAME);
+    if (promoSheet && promoSheet.getLastRow() < 1) {
+        promoSheet.getRange('A1:F1').setValues([['折扣碼 (Code)', '類型 (FREE/AMOUNT/PERCENT)', '折扣數值 (Value)', '可使用次數 (MaxUses)', '使用期限 (YYYY/MM/DD)', '已使用次數 (CurrentUses)']]).setFontWeight('bold');
+    }
+
+    let feedbackSheet = ss.getSheetByName('Feedback');
+    if (feedbackSheet && feedbackSheet.getLastRow() < 1) {
+        feedbackSheet.getRange('A1:C1').setValues([['Timestamp', 'Username', 'Message']]).setFontWeight('bold');
+    }
+
+    let teamsSheet = ss.getSheetByName('Teams');
+    if (!teamsSheet) {
+        teamsSheet = ss.insertSheet('Teams');
+        teamsSheet.getRange('A1:D1').setValues([['TeamCode', 'TeamName', 'Creator', 'CreatedAt']]).setFontWeight('bold');
+    }
+
+    // 🚀 聊天室改用 JSON 儲存，方便擴充回覆與表情
+    let teamChatSheet = ss.getSheetByName('TeamChat');
+    if (!teamChatSheet) {
+        teamChatSheet = ss.insertSheet('TeamChat');
+        teamChatSheet.getRange('A1:E1').setValues([['TeamName', 'MessageID', 'Sender', 'MessageJSON', 'Timestamp']]).setFontWeight('bold');
+    }
+
+    let wordsSheet = ss.getSheetByName(QUIZ_DATA_SHEET_NAME);
+    if (wordsSheet.getLastRow() < 1) wordsSheet.getRange('A1:D1').setValues([['單字 (Word)', '詞義/中文解釋 (Meaning)', '級數 (Level)', '單字ID (ID)']]).setFontWeight('bold');
+    
+    let usersSheet = ss.getSheetByName(USERS_SHEET_NAME);
+    if (usersSheet.getLastRow() < 1) usersSheet.getRange('A1:I1').setValues([['Username', 'Password (Hashed)', 'Session Token', 'Registration Date', 'Avatar', 'Email', 'TokenExpiry', 'LineUID', 'PushPref']]).setFontWeight('bold');
+    
+    let favSheet = ss.getSheetByName(FAVORITES_SHEET_NAME);
+    if (favSheet.getLastRow() < 1) favSheet.getRange('A1:C1').setValues([['Username', 'Word', 'Meaning']]).setFontWeight('bold');
+    
+    let aiCacheSheet = ss.getSheetByName(AI_CACHE_SHEET_NAME);
+    if (aiCacheSheet.getLastRow() < 1) aiCacheSheet.getRange('A1:E1').setValues([['Word', 'Primary', 'Derived', 'Example', 'Confused']]).setFontWeight('bold');
+    
+    let configSheet = ss.getSheetByName(SYSTEM_CONFIG_SHEET_NAME);
+    if (configSheet.getLastRow() < 1) {
+        configSheet.getRange('A1:B1').setValues([['賽季 (Season)', '學測日期 (YYYY/MM/DD)']]).setFontWeight('bold');
+        configSheet.getRange('A2:B2').setValues([[115, '2026/01/19']]); 
+        configSheet.getRange('A3:B3').setValues([[116, '2027/01/16']]); 
+        configSheet.getRange('A4:B4').setValues([[117, '2028/01/15']]); 
+    }
+}
+
+// ==========================================
+// 🚀 整合版 doGet (處理系統載入 & LINE 登入回傳)
+// ==========================================
+function doGet(e) {
+  return HtmlService.createTemplateFromFile('Redirect')
+    .evaluate()
+    .setTitle('Vocab Nexus')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL); 
+}
+
+function findUserRow(sheetName, username) {
+    if (!username) return -1;
+    const cache = CacheService.getScriptCache();
+    const cacheKey = `row_${sheetName}_${username}`;
+    const cachedRow = cache.get(cacheKey);
+    const sheet = ss.getSheetByName(sheetName);
+    
+    if (cachedRow) {
+        let r = parseInt(cachedRow, 10);
+        if (r <= sheet.getLastRow() && String(sheet.getRange(r, 1).getValue()).trim() === String(username).trim()) {
+            return r;
+        }
+        cache.remove(cacheKey);
+    }
+    
+    const data = sheet.getRange('A:A').getValues();
+    const target = String(username).trim();
+    for (let i = 0; i < data.length; i++) {
+        if (String(data[i][0]).trim() === target) {
+            cache.put(cacheKey, (i + 1).toString(), 3600);
+            return i + 1;
+        }
+    }
+    return -1;
+}
+
+function hashPassword(username, plainPassword) { 
+    return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, username + plainPassword + SYSTEM_SALT)); 
+}
+
+// 升級 verifyToken 加入時間驗證
+function verifyToken(username, token) {
+    if (!username || username === '訪客') return true; 
+    if (!token) return false;
+    const row = findUserRow(USERS_SHEET_NAME, username);
+    if (row === -1) return false;
+    
+    // 抓取 Token 與 Expiry Date (第 3 與第 7 欄)
+    const data = ss.getSheetByName(USERS_SHEET_NAME).getRange(row, 3, 1, 5).getValues()[0];
+    const savedToken = data[0];
+    const expiryDate = new Date(data[4]); // G 欄為資料陣列索引 4
+    
+    if (token !== savedToken) return false;
+    // 驗證是否過期
+    if (data[4] && new Date() > expiryDate) return false; 
+    
+    return true;
+}
+
+function doPost(e) {
+    try {
+        initializeSheets();
+
+        // 🟢 攔截綠界 ECPay 伺服器付款結果通知 (Form URL-Encoded 格式)
+        if (e && e.parameter && e.parameter.MerchantID && e.parameter.RtnCode !== undefined) {
+            if (String(e.parameter.RtnCode) === '1') {
+                const username = e.parameter.CustomField1;
+                const plan = e.parameter.CustomField2;
+                const cycle = e.parameter.CustomField3;
+                const promoRow = parseInt(e.parameter.CustomField4, 10);
+                
+                if (username && plan && cycle) {
+                    updateUserPlanBackend(username, plan, cycle);
+                }
+                if (promoRow && !isNaN(promoRow)) {
+                    const promoSheet = ss.getSheetByName(PROMO_CODES_SHEET_NAME);
+                    if (promoSheet) {
+                        const currentUses = parseInt(promoSheet.getRange(promoRow, 6).getValue(), 10) || 0;
+                        promoSheet.getRange(promoRow, 6).setValue(currentUses + 1);
+                    }
+                }
+            }
+            return ContentService.createTextOutput('1|OK').setMimeType(ContentService.MimeType.TEXT);
+        }
+
+        const output = ContentService.createTextOutput(); 
+        output.setMimeType(ContentService.MimeType.JSON);
+
+        const request = JSON.parse(e.postData.contents);
+        const action = request.action; 
+        const data = request.data || {};
+        let result = {};
+
+        const protectedActions = ['saveQuizResult', 'updateUserCredentials', 'bindLine', 'unbindLine', 'updateApiKey', 'toggleFavorite', 'uploadAvatarToDrive', 'aiDictionary', 'aiEssayGrading', 'aiMockExamGrading', 'aiTutor', 'createTeam', 'joinTeam', 'leaveTeam', 'syncChat', 'syncDM', 'sendDM', 'syncVocabProgress', 'createOrder'];
+        if (protectedActions.includes(action)) {
+            if (!verifyToken(data.username, data.sessionToken)) { 
+                return output.setContent(JSON.stringify({ success: false, message: '🔒 登入驗證失效，請重新登入！' })); 
+            }
+        }
+
+        switch (action) {
+            case 'handleLineCallback': result = handleLineCallback(data.code, data.state, data.username); break;
+            case 'getPosts': result = getPosts(); break;
+            case 'createPost': result = createPost(data.username, data.content); break;
+            case 'likePost': result = likePost(data.postId, data.username); break;
+            case 'commentPost': result = commentPost(data.postId, data.username, data.content, data.replyToId); break;
+            case 'toggleCommentLike': result = toggleCommentLike(data.postId, data.commentId, data.username); break;
+            case 'getMyInbox': result = getMyInbox(data.username); break;
+            case 'syncDM': result = syncDM(data.username, data.otherUser, data.type, data.payload); break;
+            case 'manageTeamAdmin': result = manageTeamAdmin(data.teamName, data.username, data.targetUser, data.adminAction); break;
+            case 'kickTeamMember': result = kickTeamMember(data.teamName, data.username, data.targetUser); break;
+            case 'createOrder': result = createOrder(data.username, data.plan, data.cycle, data.promoCode); break;
+            case 'getSystemInfo': result = getSystemInfo(); break; 
+            case 'registerUser': result = registerUser(data.username, data.password, data.targetYear, data.email, data.lineUid); break; 
+            case 'forgotPassword': result = forgotPassword(data.username, data.email); break;
+            case 'bindEmail': result = bindEmail(data.username, data.email); break;
+            case 'bindLine': result = bindLine(data.username, data.lineUid); break;
+            case 'unbindLine': result = unbindLine(data.username); break;
+            case 'submitFeedback': result = submitFeedback(data.username, data.message); break; 
+            case 'loginUser': result = loginUser(data.username, data.password, data.lineUid); break;
+            case 'getAllQuestions': result = getAllQuestions(data.numQuestions, data.mode, data.quizType, data.customRange, data.rangeStart, data.rangeEnd, data.viewedWords); break;
+            case 'getReviewQuestions': result = getReviewQuestions(data.username, data.amount, data.category); break;
+            case 'saveQuizResult': result = saveQuizResult(data.username, data.quizSubmissionData, data.isReviewMode); break; 
+            case 'getIncorrectQuestions': result = getIncorrectQuestions(data.username); break;
+            case 'getProfileData': result = getProfileData(data.username); break;
+            case 'getFavorites': result = getFavorites(data.username); break;
+            case 'toggleFavorite': result = toggleFavorite(data.username, data.word, data.meaning, data.isAdding); break;
+            case 'aiDictionary': result = aiDictionary(data.username, data.word); break;
+            case 'aiEssayGrading': result = aiEssayGrading(data.username, data.topic, data.essayText); break;
+            case 'aiTutor': result = aiTutor(data.username, data.question, data.doubt); break;
+            case 'updateUserCredentials': result = updateUserCredentials(data.username, data.newUsername, data.newPassword, data.newTargetYear); break;
+            case 'togglePushPref': result = togglePushPref(data.username, data.isEnabled); break;
+            case 'updateApiKey': result = updateApiKey(data.username, data.apiKey); break;
+            case 'uploadAvatarToDrive': result = uploadAvatarToDrive(data.username, data.base64Img); break;
+            case 'getLeaderboardData': result = getLeaderboardData(); break; 
+            case 'createTeam': result = createTeam(data.username, data.teamName); break; 
+            case 'joinTeam': result = joinTeam(data.username, data.teamCode); break; 
+            case 'leaveTeam': result = leaveTeam(data.username); break;
+            case 'syncChat': result = syncChat(data.username, data.teamName, data.type, data.payload); break;
+            case 'getVocabByLevel': result = getVocabByLevel(data.level); break;
+            case 'syncVocabProgress': result = syncVocabProgress(data.username, data.viewedWords); break;
+            default: result = { success: false, message: '未知的請求' };
+        }
+        return output.setContent(JSON.stringify(result));
+    } catch (error) { 
+        return ContentService.createTextOutput(JSON.stringify({ success: false, message: '伺服器錯誤：' + error.toString() })).setMimeType(ContentService.MimeType.JSON); 
+    }
+}
+
+// ==========================================
+// 綠界真實金流 API
+// ==========================================
+function createOrder(username, plan, cycle, promoCode) {
+    let targetNameTW = '';
+    let targetPrice = 0;
+    
+    if (plan === 'Pro') {
+        if (cycle === 'year' || cycle === 'yearly') { targetNameTW = 'Pro 專業版 (年繳)'; targetPrice = 1650; }
+        else if (cycle === 'gsat') { targetNameTW = 'Pro 專業版 (學測衝刺)'; targetPrice = 499; }
+        else { targetNameTW = 'Pro 專業版 (月繳)'; targetPrice = 150; }
+    } else { 
+        if (cycle === 'year' || cycle === 'yearly') { targetNameTW = 'Ultra 旗艦版 (年繳)'; targetPrice = 2990; }
+        else if (cycle === 'gsat') { targetNameTW = 'Ultra 旗艦版 (學測衝刺)'; targetPrice = 990; }
+        else { targetNameTW = 'Ultra 旗艦版 (月繳)'; targetPrice = 299; }
+    }
+    
+    // 🎁 折扣碼處理邏輯 (改由試算表動態讀取)
+    let isFreeUpgrade = false;
+    let promoMatched = false;
+    let promoRowToUpdate = null;
+    
+    if (promoCode) {
+        const promoSheet = ss.getSheetByName(PROMO_CODES_SHEET_NAME);
+        if (promoSheet) {
+            const data = promoSheet.getDataRange().getValues();
+            // A欄: 折扣碼 | B欄: 類型 (FREE/AMOUNT/PERCENT) | C欄: 折扣數值 | D欄: 可使用次數 | E欄: 使用期限 | F欄: 已使用次數
+            for (let i = 1; i < data.length; i++) {
+                const codeInSheet = String(data[i][0]).toUpperCase().trim();
+                if (codeInSheet === promoCode.toUpperCase().trim()) {
+                    promoMatched = true;
+                    
+                    const type = String(data[i][1]).toUpperCase().trim();
+                    const value = parseFloat(data[i][2]) || 0;
+                    const maxUses = data[i][3] !== '' ? parseInt(data[i][3], 10) : null;
+                    const expiryDate = data[i][4] ? new Date(data[i][4]) : null;
+                    const currentUses = parseInt(data[i][5], 10) || 0;
+                    
+                    // 檢查使用期限
+                    if (expiryDate && new Date() > expiryDate) {
+                        return { success: false, message: '此折扣碼已超過使用期限，無法使用！' };
+                    }
+                    // 檢查使用次數
+                    if (maxUses !== null && !isNaN(maxUses) && currentUses >= maxUses) {
+                        return { success: false, message: '此折扣碼已被使用完畢！' };
+                    }
+
+                    promoRowToUpdate = i + 1; // 記錄列號以便後續增加使用次數
+                    
+                    if (type === 'FREE') {
+                        targetPrice = 0;
+                        isFreeUpgrade = true;
+                    } else if (type === 'AMOUNT') {
+                        targetPrice = Math.max(0, targetPrice - value);
+                        targetNameTW += ` (折扣碼 -${value})`;
+                    } else if (type === 'PERCENT') {
+                        targetPrice = Math.floor(targetPrice * (100 - value) / 100);
+                        targetNameTW += ` (折扣碼 ${value}% Off)`;
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    
+    if (promoCode && !promoMatched) {
+        return { success: false, message: '無效的折扣碼，請重新確認！' };
+    }
+    
+    // 如果折扣後為 0 元 (或觸發免費試用神券)，直接回傳免費升級，免走綠界
+    if (targetPrice <= 0 || isFreeUpgrade) {
+        if (promoRowToUpdate) {
+            const promoSheet = ss.getSheetByName(PROMO_CODES_SHEET_NAME);
+            const currentUses = parseInt(promoSheet.getRange(promoRowToUpdate, 6).getValue()) || 0;
+            promoSheet.getRange(promoRowToUpdate, 6).setValue(currentUses + 1); // 增加使用次數
+        }
+        updateUserPlanBackend(username, plan, cycle); // 真實寫入試算表
+        return { success: true, isFreeUpgrade: true, finalPrice: 0 };
+    }
+                            
+    // 🟢 綠界機密金鑰
+    const merchantID = '3483236';
+    const hashKey = 'nCZhD700W4RMdnTz';
+    const hashIV = 'eeppE14qUiAPM5WE';
+    
+    const tradeNo = "VM" + new Date().getTime(); 
+    const tradeDate = Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy/MM/dd HH:mm:ss");
+    
+    const params = {
+      MerchantID: merchantID,
+      MerchantTradeNo: tradeNo,
+      MerchantTradeDate: tradeDate,
+      PaymentType: 'aio',
+      TotalAmount: targetPrice.toString(),
+      TradeDesc: 'Vocab Nexus ' + targetNameTW,
+      ItemName: targetNameTW,
+      ReturnURL: 'https://script.google.com/macros/s/AKfycbyyjXQY6TfvKy8BLp5N3kv328Om9yZav_eQADKHUfxrNl7KOatJP_RmgKzA94DJiogJ/exec',
+      ClientBackURL: 'https://vocab.yangtechnology.com/', 
+      ChoosePayment: 'Credit',
+      EncryptType: '1',
+      CustomField1: String(username || ''),
+      CustomField2: String(plan || ''),
+      CustomField3: String(cycle || ''),
+      CustomField4: promoRowToUpdate ? String(promoRowToUpdate) : ''
+    };
+    
+    let keys = Object.keys(params).sort();
+    let str = "HashKey=" + hashKey;
+    for (let i = 0; i < keys.length; i++) {
+      str += "&" + keys[i] + "=" + params[keys[i]];
+    }
+    str += "&HashIV=" + hashIV;
+    
+    let encodedStr = encodeURIComponent(str).replace(/%20/g, '+').toLowerCase();
+    encodedStr = encodedStr.replace(/%2d/g, '-').replace(/%5f/g, '_').replace(/%2e/g, '.').replace(/%21/g, '!');
+    encodedStr = encodedStr.replace(/%2a/g, '*').replace(/%28/g, '(').replace(/%29/g, ')');
+    
+    let signature = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, encodedStr, Utilities.Charset.UTF_8);
+    let mac = signature.map(function(byte) {
+      let v = (byte < 0) ? 256 + byte : byte;
+      return ("0" + v.toString(16)).slice(-2);
+    }).join("").toUpperCase();
+    
+    params.CheckMacValue = mac;
+    
+    return { success: true, ecpayParams: params };
+}
+
+function getRandomElements(arr, count) {
+    let result = new Array(count), len = arr.length, taken = new Array(len);
+    if (count > len) count = len;
+    while (count--) {
+        let x = Math.floor(Math.random() * len);
+        result[count] = arr[x in taken ? taken[x] : x];
+        taken[x] = --len in taken ? taken[len] : len;
+    }
+    return result;
+}
+
+function getSystemInfo() {
+    let season = getCurrentSeason(); 
+    let configSheet = ss.getSheetByName(SYSTEM_CONFIG_SHEET_NAME); 
+    let gsatDateStr = null;
+    if (configSheet) {
+        let data = configSheet.getDataRange().getValues();
+        for (let i = 1; i < data.length; i++) {
+            if (parseInt(data[i][0]) === season) {
+                let rawDate = data[i][1];
+                if (rawDate instanceof Date) {
+                    let m = rawDate.getMonth() + 1; let d = rawDate.getDate();
+                    gsatDateStr = rawDate.getFullYear() + '/' + (m<10?'0'+m:m) + '/' + (d<10?'0'+d:d);
+                } else if (rawDate) { gsatDateStr = rawDate.toString(); }
+                break;
+            }
+        }
+    }
+    return { success: true, season: season, gsatDate: gsatDateStr };
+}
+
+// 🚀 強力剝除詞性標籤 (精準升級版，不誤刪 saving(s))
+function getPureWordBackend(rawWord) { 
+    if (!rawWord) return ''; 
+    let w = rawWord.toString().trim();
+    w = w.replace(/\s*\((?:n|v|vi|vt|adj|adv|prep|conj|pron|num|art|phr|sb|sth|u|c)[\.\/]*\)\s*$/i, '');
+    w = w.replace(/\s*(?:n|v|vi|vt|adj|adv|prep|conj|pron|num|art|phr|sb|sth|u|c)[\.\/]+(?:n|v|vi|vt|adj|adv|prep|conj|pron|num|art|phr|sb|sth|u|c|[\.\/])*$/i, '');
+    return w.trim(); 
+}
+
+function getPureMeaningBackend(rawMeaning) {
+    if (!rawMeaning) return '';
+    let m = rawMeaning.toString();
+    return m.replace(/\s*[\(（].*?[\)）]\s*/g, '').trim();
+}
+
+function getCleanWordsData() { 
+    const wordsSheet = ss.getSheetByName(QUIZ_DATA_SHEET_NAME); 
+    const lastRow = wordsSheet.getLastRow(); 
+    if (lastRow < 2) return []; 
+    return wordsSheet.getRange(2, 1, lastRow - 1, 4).getValues()
+        .map(row => [row[0] ? row[0].toString().trim() : '', row[1], row[2], row[3]]); 
+}
+
+// 🚀 修復 LINE 登入與綁定回傳
+function handleLineCallback(code, state, currentUsername) {
+    try {
+        var redirectUri = "https://vocab.yangtechnology.com/";
+        
+        // 取得 LINE 的 Token
+        var tokenResponse = UrlFetchApp.fetch("https://api.line.me/oauth2/v2.1/token", {
+            "method": "post",
+            "payload": {
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": redirectUri,
+                "client_id": "2011878497",
+                "client_secret": "3d7c605dbb48b8dea47b7ea167c1ec87" 
+            }
+        });
+        var tokenData = JSON.parse(tokenResponse.getContentText());
+        
+        // 取得 userId (UID)
+        var profileResponse = UrlFetchApp.fetch("https://api.line.me/v2/profile", {
+            "method": "get",
+            "headers": {
+                "Authorization": "Bearer " + tokenData.access_token
+            }
+        });
+        var profileData = JSON.parse(profileResponse.getContentText());
+        var userUID = profileData.userId; 
+
+        // 🔧 修復：當 state === 'bind' 時，直接在後端完成綁定寫入試算表
+        if (state === 'bind') {
+            if (!currentUsername) return { success: false, message: '找不到欲綁定的登入帳號，請先登入後再試！' };
+            return bindLine(currentUsername, userUID);
+        }
+        
+        var sheet = ss.getSheetByName(USERS_SHEET_NAME);
+        var data = sheet.getDataRange().getValues();
+        var foundUser = null;
+        var foundToken = null;
+        
+        for (var i = 1; i < data.length; i++) {
+            if (String(data[i][7]) === String(userUID)) {
+                foundUser = data[i][0]; // 抓對應的 Username
+                foundToken = data[i][2]; // 抓既有的 Token，不重新產生以免踢掉其他裝置
+                
+                // 如果沒有 Token 才重新產生
+                if (!foundToken) {
+                    foundToken = Utilities.base64Encode(Utilities.getUuid());
+                    sheet.getRange(i + 1, 3).setValue(foundToken);
+                }
+                
+                // 更新過期時間
+                var expiryDate = new Date();
+                expiryDate.setDate(expiryDate.getDate() + 14); 
+                sheet.getRange(i + 1, 7).setValue(expiryDate);
+                break;
+            }
+        }
+
+        if (foundUser) {
+            return { success: true, user: foundUser, token: foundToken, lineUid: userUID };
+        } else {
+            return { success: false, isNewLine: true, lineUid: userUID };
+        }
+    } catch(err) {
+        return { success: false, message: 'LINE API 驗證失敗: ' + err.toString() };
+    }
+}
+
+// 🚀 新增支援寫入 lineUid
+function registerUser(username, password, targetYear, email, lineUid) { 
+    const usersSheet = ss.getSheetByName(USERS_SHEET_NAME); 
+    const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME); 
+    const lock = LockService.getScriptLock(); 
+    try { 
+        lock.waitLock(10000); 
+        if (findUserRow(USERS_SHEET_NAME, username) !== -1) return { success: false, message: '帳號已註冊。' }; 
+        const serverHash = hashPassword(username, password); 
+        const token = Utilities.base64Encode(Utilities.getUuid()); 
+        
+        let expiryDate = new Date();
+        expiryDate.setDate(expiryDate.getDate() + 14);
+        
+        // 寫入 Users，格式為 Username, Password, Token, RegDate, Avatar, Email, TokenExpiry, LineUID
+        usersSheet.appendRow([username, serverHash, token, new Date(), '👤', email || '', expiryDate, lineUid || '']); 
+        
+        let safeYear = parseInt(targetYear) || getCurrentSeason(); 
+        // 寫入 UserSummary，包含 VocabProgress 的空陣列
+        summarySheet.appendRow([username, 0, 0, new Date(0), '👤', 0, false, '', 0, 0, new Date(), 0, safeYear, '', '', '{}', '', '[]']); 
+        return { success: true, message: '註冊成功！' }; 
+    } catch (e) { return { success: false, message: '註冊發生錯誤：' + e.message }; 
+    } finally { lock.releaseLock(); } 
+}
+
+// 🚀 支援自動綁定 LINE
+function loginUser(username, password, lineUid) { 
+    const row = findUserRow(USERS_SHEET_NAME, username); 
+    if (row === -1) return { success: false, message: '帳號不存在。' }; 
+    const usersSheet = ss.getSheetByName(USERS_SHEET_NAME);
+    // 抓取到第 8 欄
+    const userData = usersSheet.getRange(row, 1, 1, 8).getValues()[0]; 
+    const unSaltedHash = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, password));
+    const saltedHash = hashPassword(username, password);
+    
+    if (unSaltedHash === userData[1] || saltedHash === userData[1]) { 
+        if (unSaltedHash === userData[1]) { usersSheet.getRange(row, 2).setValue(saltedHash); }
+        
+        let finalToken = userData[2];
+        let expiryDate = new Date(userData[6]);
+        
+        // 多裝置登入管理
+        if (!finalToken || new Date() > expiryDate) {
+            finalToken = Utilities.base64Encode(Utilities.getUuid());
+            expiryDate = new Date();
+            expiryDate.setDate(expiryDate.getDate() + 14); 
+            
+            usersSheet.getRange(row, 3).setValue(finalToken);
+            usersSheet.getRange(row, 7).setValue(expiryDate);
+        }
+        
+        // 若帶有 pendingLineUid 且目前資料庫沒綁定，就在背景幫他綁好 (第 8 欄)
+        if (lineUid && !userData[7]) {
+            usersSheet.getRange(row, 8).setValue(lineUid);
+        }
+        
+        let hasEmail = userData[5] ? true : false;
+        return { success: true, user: username, token: finalToken, needsEmail: !hasEmail }; 
+    } else { 
+        return { success: false, message: '密碼錯誤。' }; 
+    }
+}
+
+// 🚀 新增同步單字進度 API
+function syncVocabProgress(username, viewedWords) {
+    try {
+        const row = findUserRow(USER_SUMMARY_SHEET_NAME, username);
+        if (row === -1) return { success: false, message: '找不到使用者' };
+        const sheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME);
+        const viewedStr = JSON.stringify(viewedWords || []);
+        // 將進度寫入第 18 欄
+        sheet.getRange(row, 18).setValue(viewedStr);
+        return { success: true };
+    } catch(e) {
+        return { success: false, message: e.toString() };
+    }
+}
+
+function generateTeamCode() { return Math.random().toString(36).substring(2, 8).toUpperCase(); }
+
+function pushSystemMessage(teamName, text) {
+    const chatSheet = ss.getSheetByName('TeamChat');
+    const msgObj = { id: 'sys_' + Date.now() + Math.floor(Math.random()*1000), sender: 'System', text: text, time: Utilities.formatDate(new Date(), "Asia/Taipei", "HH:mm"), rawTime: new Date().toISOString() };
+    chatSheet.appendRow([teamName, msgObj.id, 'System', JSON.stringify(msgObj), new Date()]);
+}
+
+function createTeam(username, teamName) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(5000);
+        const teamsSheet = ss.getSheetByName('Teams');
+        const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME);
+        const teamData = teamsSheet.getDataRange().getValues();
+        for(let i = 1; i < teamData.length; i++) {
+            if(teamData[i][1] === teamName) return { success: false, message: "戰隊名稱已被使用！" };
+        }
+        const code = generateTeamCode();
+        teamsSheet.appendRow([code, teamName, username, new Date()]);
+        const row = findUserRow(USER_SUMMARY_SHEET_NAME, username);
+        if (row !== -1) summarySheet.getRange(row, 17).setValue(teamName);
+        
+        pushSystemMessage(teamName, `🎉 恭喜！${username} 建立了戰隊「${teamName}」！快把代碼分享出去吧！`);
+        return { success: true, message: `戰隊「${teamName}」建立成功！`, code: code, teamName: teamName };
+    } catch(e) { return { success: false, message: e.message }; 
+    } finally { lock.releaseLock(); }
+}
+
+function joinTeam(username, teamCode) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(5000);
+        const teamsSheet = ss.getSheetByName('Teams');
+        const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME);
+        const teamData = teamsSheet.getDataRange().getValues();
+        let targetTeamName = "";
+        for(let i = 1; i < teamData.length; i++) {
+            if(teamData[i][0] === teamCode.toUpperCase()) { targetTeamName = teamData[i][1]; break; }
+        }
+        if (!targetTeamName) return { success: false, message: "找不到此代碼的戰隊！" };
+        const row = findUserRow(USER_SUMMARY_SHEET_NAME, username);
+        if (row === -1) return { success: false, message: "找不到使用者" };
+        summarySheet.getRange(row, 17).setValue(targetTeamName); 
+        
+        pushSystemMessage(targetTeamName, `👋 歡迎戰友 ${username} 加入戰隊！`);
+        return { success: true, message: `成功加入戰隊：${targetTeamName}`, teamName: targetTeamName };
+    } catch(e) { return { success: false, message: e.message }; 
+    } finally { lock.releaseLock(); }
+}
+
+function cleanupEmptyTeams() {
+    const teamsSheet = ss.getSheetByName('Teams');
+    const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME);
+    const chatSheet = ss.getSheetByName('TeamChat');
+
+    const usersData = summarySheet.getDataRange().getValues();
+    const teamCounts = {};
+    for (let i = 1; i < usersData.length; i++) {
+        let t = usersData[i][16] ? usersData[i][16].toString().trim() : '';
+        if (t) teamCounts[t] = (teamCounts[t] || 0) + 1;
+    }
+
+    const teamsData = teamsSheet.getDataRange().getValues();
+    const newTeamsData = [teamsData[0]]; 
+    const validTeamNames = new Set();
+    
+    for (let i = 1; i < teamsData.length; i++) {
+        let tName = teamsData[i][1];
+        if (teamCounts[tName] > 0) {
+            newTeamsData.push(teamsData[i]);
+            validTeamNames.add(tName); 
+        }
+    }
+    
+    if (newTeamsData.length !== teamsData.length) {
+        teamsSheet.clearContents();
+        teamsSheet.getRange(1, 1, newTeamsData.length, newTeamsData[0].length).setValues(newTeamsData);
+    }
+
+    const chatData = chatSheet.getDataRange().getValues();
+    if (chatData.length > 1) {
+        const newChatData = [chatData[0]]; 
+        for (let i = 1; i < chatData.length; i++) {
+            if (validTeamNames.has(chatData[i][0])) {
+                newChatData.push(chatData[i]);
+            }
+        }
+        if (newChatData.length !== chatData.length) {
+            chatSheet.clearContents();
+            chatSheet.getRange(1, 1, newChatData.length, newChatData[0].length).setValues(newChatData);
+        }
+    }
+}
+
+function leaveTeam(username) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(5000);
+        const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME);
+        const row = findUserRow(USER_SUMMARY_SHEET_NAME, username);
+        if (row !== -1) {
+            const teamName = summarySheet.getRange(row, 17).getValue();
+            summarySheet.getRange(row, 17).setValue('');
+            if(teamName) pushSystemMessage(teamName, `👋 ${username} 退出了戰隊。`);
+            cleanupEmptyTeams();
+            return { success: true, message: "已成功退出戰隊。" };
+        }
+        return { success: false, message: "找不到使用者" };
+    } catch(e) { return { success: false, message: e.message }; 
+    } finally { lock.releaseLock(); }
+}
+
+function syncChat(username, teamName, type, payload) {
+    if (!teamName) return { success: false };
+    const chatSheet = ss.getSheetByName('TeamChat');
+    const cache = CacheService.getScriptCache();
+    const cacheKey = `chat_${teamName}`;
+    const lock = LockService.getScriptLock();
+    
+    try {
+        if (type === 'get') {
+            const cachedChat = cache.get(cacheKey);
+            if (cachedChat) {
+                return { success: true, messages: JSON.parse(cachedChat) };
+            }
+
+            const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME);
+            const usersData = summarySheet.getDataRange().getValues();
+            const avatarMap = {};
+            for(let i=1; i<usersData.length; i++) { avatarMap[usersData[i][0]] = usersData[i][4] || '👤'; }
+
+            const data = chatSheet.getDataRange().getValues();
+            let msgs = [];
+            for (let i = 1; i < data.length; i++) {
+                if (data[i][0] === teamName) {
+                    let m = JSON.parse(data[i][3]);
+                    m.avatar = m.sender === 'System' ? '🤖' : (avatarMap[m.sender] || '👤');
+                    let senderRow = usersData.find(ud => ud[0] === m.sender);
+                    if (senderRow) {
+                        let senderLog = {};
+                        try { senderLog = JSON.parse(senderRow[15] || '{}'); } catch(e) {}
+                        m.streak = getStreak(senderLog);
+                    } else { m.streak = 0; }
+                    msgs.push(m);
+                }
+            }
+            
+            const finalMsgs = msgs.slice(-60);
+            cache.put(cacheKey, JSON.stringify(finalMsgs), 60);
+            return { success: true, messages: finalMsgs };
+        }
+        
+        lock.waitLock(5000);
+        
+        cache.remove(cacheKey);
+        
+        if (type === 'send') {
+            chatSheet.appendRow([teamName, payload.id, username, JSON.stringify(payload), new Date()]);
+            return { success: true };
+        }
+        
+        if (type === 'replace') {
+            const data = chatSheet.getDataRange().getValues();
+            for (let i = data.length - 1; i >= 1; i--) {
+                if (data[i][0] === teamName && data[i][1] === payload.id) {
+                    chatSheet.getRange(i+1, 4).setValue(JSON.stringify(payload));
+                    return { success: true };
+                }
+            }
+            return { success: false, message: '找不到該訊息' };
+        }
+
+        if (type === 'unsend') {
+            const data = chatSheet.getDataRange().getValues();
+            for (let i = data.length - 1; i >= 1; i--) {
+                if (data[i][0] === teamName && data[i][1] === payload.id) {
+                    let msgObj = JSON.parse(data[i][3]);
+                    if (msgObj.sender !== username) return { success: false, message: '無權限' };
+                    let msgTime = new Date(msgObj.rawTime).getTime();
+                    if (new Date().getTime() - msgTime <= 2 * 60 * 60 * 1000) { 
+                        msgObj.text = '此訊息已收回';
+                        msgObj.reactions = {};
+                        chatSheet.getRange(i+1, 4).setValue(JSON.stringify(msgObj));
+                        return { success: true };
+                    } else { return { success: false, message: '超過兩小時無法收回喔！' }; }
+                }
+            }
+            return { success: false, message: '找不到該訊息' };
+        }
+        
+    } catch(e) { return { success: false, message: e.message }; 
+    } finally { lock.releaseLock(); }
+}
+
+// 🚀 自訂範圍測驗更新
+function getAllQuestions(numQuestions, mode, quizTypeStr, customRange, rangeStart, rangeEnd, viewedWords) { 
+    const allWordsData = getCleanWordsData(); 
+    if (allWordsData.length < 5) return { error: "資料庫單字不足", totalQuestions: 0 }; 
+    
+    let pool = [];
+    customRange = customRange || 'all';
+    
+    allWordsData.forEach(row => {
+        let lvl = row[2] ? row[2].toString() : "1";
+        if (mode && mode !== 'mixed' && lvl !== mode) return;
+        
+        let rawWord = row[0].toString().trim();
+        let pureWord = getPureWordBackend(rawWord);
+        
+        if (customRange === 'today') {
+            if (!viewedWords || viewedWords.indexOf(pureWord) === -1) return;
+        } else if (customRange === 'range') {
+            let sChar = (rangeStart || 'A').toUpperCase();
+            let eChar = (rangeEnd || 'Z').toUpperCase();
+            let fChar = pureWord.charAt(0).toUpperCase();
+            if (fChar < sChar || fChar > eChar) return;
+        }
+        pool.push(row);
+    });
+
+    let finalCount = (customRange === 'today') ? Math.min(numQuestions, pool.length) : numQuestions;
+    if (pool.length === 0) return { error: "沒有符合範圍的單字", totalQuestions: 0 };
+    
+    let finalQuizWords = getRandomElements(pool, finalCount); 
+    return buildQuizResponse(finalQuizWords, allWordsData, quizTypeStr); 
+}
+
+function getReviewQuestions(username, amount, category) { 
+    const sheet = ss.getSheetByName(`Incorrect_${username}`); 
+    if (!sheet || sheet.getLastRow() < 2) return { error: "沒有待複習錯題！", totalQuestions: 0 }; 
+    const data = sheet.getDataRange().getValues(); 
+    const now = getTaipeiNow(); 
+    
+    let dueQuestions = data.slice(1).filter(row => { 
+        let nextDate = new Date(row[4]); 
+        if (isNaN(nextDate.getTime())) nextDate = now; 
+        
+        let isDue = (nextDate <= now && row[0] && row[0].toString().trim() !== '' && row[0] !== 'DELETE_ME');
+        if (!isDue) return false;
+        
+        let stage = parseInt(row[5]) || 0;
+        if (category === '1' && stage > 1) return false;
+        if (category === '2' && stage !== 2) return false;
+        if (category === '3' && stage !== 3) return false;
+        
+        return true;
+    }); 
+    
+    if (dueQuestions.length === 0) return { error: "此類別無待複習單字！", totalQuestions: 0 }; 
+    
+    // 隨機打亂並取指定數量
+    dueQuestions.sort(() => 0.5 - Math.random());
+    let fetchAmount = parseInt(amount) || 20;
+    if (fetchAmount === 9999) fetchAmount = dueQuestions.length; // 全部
+    dueQuestions = dueQuestions.slice(0, fetchAmount);
+    
+    const allWordsData = getCleanWordsData(); 
+    let finalQuizWords = []; 
+    dueQuestions.forEach(item => { 
+        const historyWord = item[0] ? item[0].toString().trim() : ''; 
+        const cleanHistoryItem = getPureWordBackend(historyWord); 
+        const historyMeaning = item[2] ? item[2].toString().trim() : ''; 
+        let match = allWordsData.find(w => w[0] === cleanHistoryItem || w[1] === historyWord || w[0] === historyWord); 
+        if (!match && historyMeaning) { match = allWordsData.find(w => w[1] === historyMeaning); } 
+        if (match) finalQuizWords.push(match); 
+    }); 
+    if(finalQuizWords.length === 0) return { error: "匹配資料失敗：單字可能已被刪除", totalQuestions: 0 }; 
+    return buildQuizResponse(finalQuizWords, allWordsData, '1'); 
+}
+
+function buildQuizResponse(finalQuizWords, allWordsData, quizTypeStr) { 
+    const allMeanings = allWordsData.map(row => getPureMeaningBackend(row[1])).filter(Boolean); 
+    const allWords = allWordsData.map(row => getPureWordBackend(row[0])).filter(Boolean); 
+    const uniqueMeanings = Array.from(new Set(allMeanings)); 
+    const uniqueWords = Array.from(new Set(allWords)); 
+    
+    const questions = finalQuizWords.map((wordData, index) => { 
+        const correctWord = getPureWordBackend(wordData[0]); 
+        const correctMeaning = getPureMeaningBackend(wordData[1]); 
+        const level = wordData[2];
+        
+        let availableTypes = ['en2ch', 'ch2en']; 
+        if (quizTypeStr === '2') availableTypes = ['en2ch', 'ch2en', 'listen']; 
+        if (quizTypeStr === '3') availableTypes = ['en2ch', 'ch2en', 'listen', 'spell']; 
+        
+        const qType = availableTypes[index % availableTypes.length]; 
+        let questionText, correctAnswer, instruction; 
+        let options = []; 
+        
+        if (qType === 'en2ch') { 
+            questionText = correctWord; correctAnswer = correctMeaning; instruction = '請選出正確的中文意思'; 
+            let incorrectOptions = getRandomElements(uniqueMeanings.filter(item => item !== correctAnswer), 3); 
+            options = getRandomElements([correctAnswer].concat(incorrectOptions), 4); 
+        } else if (qType === 'ch2en') { 
+            questionText = correctMeaning; correctAnswer = correctWord; instruction = '請選出正確的英文單字'; 
+            let incorrectOptions = getRandomElements(uniqueWords.filter(item => item !== correctAnswer), 3); 
+            options = getRandomElements([correctAnswer].concat(incorrectOptions), 4); 
+        } else if (qType === 'listen') { 
+            questionText = 'AUDIO_ONLY'; correctAnswer = correctMeaning; instruction = '請聽發音並選出正確的中文意思'; 
+            let incorrectOptions = getRandomElements(uniqueMeanings.filter(item => item !== correctAnswer), 3); 
+            options = getRandomElements([correctAnswer].concat(incorrectOptions), 4); 
+        } else if (qType === 'spell') { 
+            questionText = correctMeaning; correctAnswer = correctWord; instruction = '請依據中文，拼寫出完整的英文單字'; options = []; 
+        } 
+        
+        return { id: index, qType: qType, questionText: questionText, correctWord: correctWord, correctMeaning: correctMeaning, level: level, instruction: instruction, options: options, correctAnswer: correctAnswer }; 
+    }); 
+    return { questions: getRandomElements(questions, questions.length), totalQuestions: questions.length }; 
+}
+
+// 🚀 計算打卡天數
+function getStreak(activityLog) {
+    let checkInDays = 0;
+    let d = getTaipeiNow();
+    let todayStr = Utilities.formatDate(d, "Asia/Taipei", "yyyy-MM-dd");
+    
+    if (activityLog[todayStr]) {
+        checkInDays++;
+        d.setDate(d.getDate() - 1);
+        while (true) {
+            let dateStr = Utilities.formatDate(d, "Asia/Taipei", "yyyy-MM-dd");
+            if (activityLog[dateStr]) { checkInDays++; d.setDate(d.getDate() - 1); } else break;
+        }
+    } else {
+        d.setDate(d.getDate() - 1);
+        let dateStr = Utilities.formatDate(d, "Asia/Taipei", "yyyy-MM-dd");
+        if (activityLog[dateStr]) {
+            checkInDays++;
+            d.setDate(d.getDate() - 1);
+            while (true) {
+                let ds = Utilities.formatDate(d, "Asia/Taipei", "yyyy-MM-dd");
+                if (activityLog[ds]) { checkInDays++; d.setDate(d.getDate() - 1); } else break;
+            }
+        }
+    }
+    return checkInDays;
+}
+
+function saveQuizResult(username, quizSubmissionData, isReviewMode) { 
+    const wrongQs = quizSubmissionData.filter(q => !q.isCorrect); 
+    const rightQs = quizSubmissionData.filter(q => q.isCorrect); 
+    let addAns = quizSubmissionData.length; 
+    let addCorr = rightQs.length; 
+    let addXP = 0;
+
+    if (!isReviewMode) {
+        rightQs.forEach(q => { 
+            let baseXP = parseInt(q.level) || 1; 
+            let bonus = q.qType === 'listen' ? 2 : (q.qType === 'spell' ? 5 : 0); 
+            addXP += (baseXP + bonus); 
+        });
+        if (rightQs.length === quizSubmissionData.length && quizSubmissionData.length >= 10) { addXP += 20; }
+    }
+
+    const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME); 
+    const lock = LockService.getScriptLock(); 
+    let row = findUserRow(USER_SUMMARY_SHEET_NAME, username);
+    let streakRewardFlag = 0;
+    let isTeamBuffActive = false;
+    
+    try { 
+        lock.waitLock(5000); 
+        if (row === -1) {
+            summarySheet.appendRow([username, 0, 0, new Date(0), '👤', 0, false, '', 0, 0, new Date(), 0, getCurrentSeason(), '', '', '{}', '', '[]']);
+            row = summarySheet.getLastRow();
+            const cache = CacheService.getScriptCache();
+            cache.put(`row_${USER_SUMMARY_SHEET_NAME}_${username}`, row.toString(), 21600);
+        }
+        
+        let allData = summarySheet.getDataRange().getValues();
+        let oldData = allData[row - 1]; 
+        let [totalAns, totalCorr, lastQuizDate, avatar, obsoleteStreak, obsoleteMedal, , , , , currentXP, , , , activityLogStr, teamNameStr] = oldData.slice(1);
+        let teamName = teamNameStr ? teamNameStr.toString().trim() : '';
+
+        // --- 戰隊連擊 Buff 1.3x ---
+        if (!isReviewMode && teamName) {
+            let teamStreakCount = 0;
+            for (let i = 1; i < allData.length; i++) {
+                if (allData[i][16] === teamName) {
+                    let actLog = {};
+                    try { actLog = JSON.parse(allData[i][15] || '{}'); } catch(e) {}
+                    if (getStreak(actLog) >= 7) teamStreakCount++;
+                }
+            }
+            if (teamStreakCount >= 3) {
+                isTeamBuffActive = true;
+                addXP = Math.floor(addXP * 1.3);
+            }
+        }
+
+        let activityLog = {}; 
+        try { activityLog = JSON.parse(activityLogStr || '{}'); } catch(e) {}
+        let todayStr = getTaipeiDateString(); 
+        let isFirstQuizToday = !activityLog[todayStr];
+        
+        if (addXP > 0) { activityLog[todayStr] = (activityLog[todayStr] || 0) + addXP; }
+
+        let newAns = (parseInt(totalAns) || 0) + addAns; 
+        let newCorr = (parseInt(totalCorr) || 0) + addCorr; 
+        let newXP = (parseInt(currentXP) || 0) + addXP;
+
+        // --- PRO 連續打卡解鎖 ---
+        if (isFirstQuizToday && addXP > 0) {
+            let currentStreak = getStreak(activityLog); 
+            if (currentStreak === 7 || currentStreak % 25 === 0) {
+                 let currentPlan = allData[row - 1][18] || 'Basic'; 
+                 let currentExpiry = allData[row - 1][20]; 
+                 let newExpiry = new Date();
+                 
+                 if (currentStreak === 7) {
+                     streakRewardFlag = 7;
+                     if (currentPlan !== 'Basic' && currentExpiry) { newExpiry = new Date(currentExpiry); }
+                     newExpiry.setDate(newExpiry.getDate() + 1); // 24小時
+                 } else if (currentStreak % 25 === 0) {
+                     streakRewardFlag = 25;
+                     if (currentPlan !== 'Basic' && currentExpiry) { newExpiry = new Date(currentExpiry); }
+                     newExpiry.setDate(newExpiry.getDate() + 30); // 30天
+                 }
+                 summarySheet.getRange(row, 19, 1, 3).setValues([['Pro', 'streak_reward', newExpiry]]);
+            }
+        }
+
+        summarySheet.getRange(row, 2, 1, 6).setValues([[newAns, newCorr, new Date(), avatar, obsoleteStreak, obsoleteMedal]]); 
+        summarySheet.getRange(row, 11).setValue(new Date()); 
+        summarySheet.getRange(row, 12).setValue(newXP); 
+        summarySheet.getRange(row, 16).setValue(JSON.stringify(activityLog)); 
+    } catch (e) { 
+        return { success: false, message: e.message }; 
+    } finally { lock.releaseLock(); } 
+
+    manageIncorrectQuestionsSM2(username, quizSubmissionData, isReviewMode); 
+    return { success: true, streakReward: streakRewardFlag, teamBuff: isTeamBuffActive }; 
+}
+
+function manageIncorrectQuestionsSM2(username, submissionData, isReviewMode) { 
+    if (submissionData.length === 0) return; 
+    const sheetName = `Incorrect_${username}`; 
+    let sheet = ss.getSheetByName(sheetName); 
+    if (!sheet) { 
+        sheet = ss.insertSheet(sheetName); 
+        sheet.appendRow(['Question', 'UserAnswer', 'CorrectAnswer', 'FirstErrorDate', 'NextReviewDate', 'Repetitions', 'EFactor', 'Interval']); 
+    } else if (sheet.getLastColumn() < 8) {
+        sheet.getRange(1, 4, 1, 5).setValues([['FirstErrorDate', 'NextReviewDate', 'Repetitions', 'EFactor', 'Interval']]);
+    }
+    
+    let data = sheet.getDataRange().getValues(); 
+    if (data.length === 0) data = [['Question', 'UserAnswer', 'CorrectAnswer', 'FirstErrorDate', 'NextReviewDate', 'Repetitions', 'EFactor', 'Interval']]; 
+    
+    const qMap = {}; 
+    for (let i = 1; i < data.length; i++) { 
+        if(data[i][0]) qMap[getPureWordBackend(data[i][0])] = i; 
+        if(data[i][2]) qMap[data[i][2]] = i; 
+    } 
+    
+    const now = getTaipeiNow(); 
+    const newRows = []; 
+    
+    submissionData.forEach(q => {
+        if (!q.correctWord) return; 
+        let rowIdx = qMap[getPureWordBackend(q.correctWord)]; 
+        if (rowIdx === undefined) rowIdx = qMap[q.correctMeaning]; 
+        
+        let quality = q.isCorrect ? 4 : 0; 
+        if (rowIdx !== undefined) { 
+            let reps = parseInt(data[rowIdx][5]) || 0;
+            let ef = parseFloat(data[rowIdx][6]) || 2.5;
+            let interval = parseInt(data[rowIdx][7]) || 0;
+            if (quality >= 3) {
+                if (reps === 0) interval = 1; else if (reps === 1) interval = 6; else interval = Math.round(interval * ef);
+                reps++;
+            } else { reps = 0; interval = 1; }
+            ef = ef + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
+            if (ef < 1.3) ef = 1.3;
+            let nextDate = new Date(now);
+            nextDate.setDate(nextDate.getDate() + interval);
+            nextDate.setHours(0, 0, 0, 0);
+
+            data[rowIdx][1] = q.userAnswer || '未作答'; data[rowIdx][4] = nextDate; data[rowIdx][5] = reps; data[rowIdx][6] = ef; data[rowIdx][7] = interval;
+        } else if (!q.isCorrect && !isReviewMode) { 
+            let nextDate = new Date(now);
+            nextDate.setDate(nextDate.getDate() + 1);
+            nextDate.setHours(0,0,0,0);
+            newRows.push([q.correctWord, q.userAnswer || '未作答', q.correctMeaning, now, nextDate, 0, 2.5, 1]); 
+        }
+    });
+
+    const finalData = data.filter(r => r[0] && r[0].toString().trim() !== '' && r[0] !== 'DELETE_ME'); 
+    finalData.push(...newRows); 
+    if (finalData.length !== data.length || newRows.length > 0 || isReviewMode) { 
+        sheet.clearContents(); 
+        if (finalData.length > 0) sheet.getRange(1, 1, finalData.length, finalData[0].length).setValues(finalData); 
+    } 
+}
+
+function getIncorrectQuestions(username) { 
+    const sheet = ss.getSheetByName(`Incorrect_${username}`); 
+    if (!sheet || sheet.getLastRow() < 2) return { success: true, questions: [] }; 
+    const data = sheet.getDataRange().getValues(); 
+    const validData = data.slice(1).filter(row => row[0] && row[0].toString().trim() !== '' && row[0] !== 'DELETE_ME'); 
+    const now = getTaipeiNow(); 
+    const questions = validData.map(row => { 
+        let nextDate = new Date(row[4]); 
+        if (isNaN(nextDate.getTime())) nextDate = now; 
+        return { question: row[0], correctAnswer: row[2], stage: parseInt(row[5]) || 0, nextReview: nextDate, isDue: nextDate <= now }; 
+    }); 
+    return { success: true, questions: questions.reverse() }; 
+}
+
+function getLeaderboardData() { 
+    const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME); 
+    const teamsSheet = ss.getSheetByName('Teams');
+    if (!summarySheet || summarySheet.getLastRow() < 2) return { success: true, data: [], teamData: [] }; 
+    const data = summarySheet.getRange(2, 1, summarySheet.getLastRow() - 1, 21).getValues(); 
+    
+    // Load Teams metadata
+    let teamMetaMap = {};
+    if (teamsSheet && teamsSheet.getLastRow() >= 1) {
+        const tData = teamsSheet.getDataRange().getValues();
+        for (let i = 1; i < tData.length; i++) {
+            let tName = tData[i][1];
+            let admin1 = tData[i][2] || '';
+            let admin2 = tData[i][4] || ''; // Col 5 is Admin2
+            let kickReqRaw = tData[i][5]; // Col 6 is KickRequests JSON
+            let kickReq = {};
+            if (kickReqRaw) {
+                try { kickReq = JSON.parse(kickReqRaw); } catch(e) {}
+            }
+            teamMetaMap[tName] = { admin1: admin1, admin2: admin2, kickRequests: kickReq };
+        }
+    }
+
+    let now = getTaipeiNow(); 
+    let currentSeason = getCurrentSeason(); 
+    let allPlayers = []; 
+    let teamMap = {};
+
+    data.forEach(r => {
+        let username = r[0]; 
+        if (!username || username === '訪客') return;
+        let targetYear = parseInt(r[12]) || currentSeason; 
+        let lastActive = new Date(r[10] || r[3]); 
+        if (isNaN(lastActive.getTime())) lastActive = now;
+        if (targetYear < currentSeason && (now - lastActive) / (1000 * 60 * 60 * 24) > 180) return; 
+
+        let av = r[4] || '🎓'; 
+        if (av.startsWith('data:image') || av.startsWith('http')) { av = `<img src="${av}" style="width:25px;height:25px;border-radius:50%;object-fit:cover;vertical-align:middle;">`; }
+        let xp = parseInt(r[11]) || 0; 
+        let lvl = Math.floor(Math.sqrt(xp / 10)) + 1;
+        let team = r[16] ? r[16].toString().trim() : '';
+        let plan = r[18] || 'Basic';
+
+        let actLog = {}; try { actLog = JSON.parse(r[15] || '{}'); } catch(e) {}
+        let strk = getStreak(actLog);
+        allPlayers.push({ username: username, avatar: av, totalXP: xp, level: lvl, badges: r[13] || '', targetYear: targetYear, teamName: team, streak: strk, plan: plan });
+
+        if (team) {
+            if (!teamMap[team]) teamMap[team] = { xp: 0, members: 0 };
+            teamMap[team].xp += xp; teamMap[team].members += 1;
+        }
+    });
+
+    allPlayers.sort((a, b) => b.totalXP - a.totalXP);
+    let teamLeaderboard = Object.keys(teamMap).map(k => {
+        let meta = teamMetaMap[k] || { admin1: '', admin2: '', kickRequests: {} };
+        return { 
+            teamName: k, 
+            totalXP: teamMap[k].xp, 
+            members: teamMap[k].members,
+            admin1: meta.admin1,
+            admin2: meta.admin2,
+            kickRequests: meta.kickRequests
+        };
+    }).sort((a, b) => b.totalXP - a.totalXP);
+    
+    return { success: true, data: allPlayers.slice(0, 50), teamData: teamLeaderboard.slice(0, 20) }; 
+}
+
+function updateUserPlanBackend(username, plan, cycle) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(15000);
+        const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME);
+        const row = findUserRow(USER_SUMMARY_SHEET_NAME, username);
+        if (row !== -1) {
+            let expiryDate = new Date();
+            const currentPlan = summarySheet.getRange(row, 19).getValue();
+            const currentExpiry = summarySheet.getRange(row, 21).getValue();
+            
+            // 如果原本就是付費會員且還沒到期，就從原本到期日往後展延
+            if (currentPlan === plan && currentExpiry && currentExpiry instanceof Date && currentExpiry > expiryDate) {
+                expiryDate = currentExpiry;
+            }
+
+            if (cycle === 'monthly') {
+                expiryDate.setMonth(expiryDate.getMonth() + 1);
+            } else if (cycle === 'year' || cycle === 'yearly') {
+                expiryDate.setFullYear(expiryDate.getFullYear() + 1);
+            } else if (cycle === 'gsat') {
+                let year = expiryDate.getFullYear();
+                // 假設學測日期在每年 1/20。如果當前已經過了 1 月，學測就是明年的
+                if (expiryDate.getMonth() > 0 || (expiryDate.getMonth() === 0 && expiryDate.getDate() > 25)) {
+                    year += 1;
+                }
+                expiryDate = new Date(year, 0, 25); // 設定至目標年的 1/25
+            }
+
+            // 第 19 欄 (S) 存 Plan，第 20 欄 (T) 存 Cycle，第 21 欄 (U) 存到期日
+            summarySheet.getRange(row, 19).setValue(plan);
+            summarySheet.getRange(row, 20).setValue(cycle);
+            summarySheet.getRange(row, 21).setValue(expiryDate);
+        }
+        return { success: true };
+    } catch (e) {
+        return { success: false, message: e.toString() };
+    } finally {
+        lock.releaseLock();
+    }
+}
+
+function bindLine(username, lineUid) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(15000);
+        const usersSheet = ss.getSheetByName(USERS_SHEET_NAME);
+        
+        // 檢查這個 LINE UID 是否已經綁定過別人
+        const data = usersSheet.getRange('H:H').getValues();
+        for (let i = 1; i < data.length; i++) {
+            if (String(data[i][0]) === String(lineUid)) {
+                const existingUser = usersSheet.getRange(i + 1, 1).getValue();
+                if (String(existingUser).trim() === String(username).trim()) {
+                    return { success: true, message: '成功綁定 LINE 帳號！' };
+                }
+                return { success: false, message: '此 LINE 帳號已綁定過其他 Vocab Nexus 帳號！' };
+            }
+        }
+        
+        const row = findUserRow(USERS_SHEET_NAME, username);
+        if (row === -1) return { success: false, message: '找不到帳號。' };
+        
+        usersSheet.getRange(row, 8).setValue(lineUid);
+        return { success: true, message: '成功綁定 LINE 帳號！' };
+    } catch (e) { return { success: false, message: e.toString() }; } finally { lock.releaseLock(); }
+}
+
+function unbindLine(username) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(15000);
+        const usersSheet = ss.getSheetByName(USERS_SHEET_NAME);
+        const row = findUserRow(USERS_SHEET_NAME, username);
+        if (row === -1) return { success: false, message: '找不到帳號。' };
+        
+        usersSheet.getRange(row, 8).setValue('');
+        return { success: true, message: '已解除 LINE 綁定。' };
+    } catch (e) { return { success: false, message: e.toString() }; } finally { lock.releaseLock(); }
+}
+
+function updateUserCredentials(oldUsername, newUsername, newPassword, newTargetYear) { 
+    const lock = LockService.getScriptLock(); 
+    try { 
+        lock.waitLock(15000); 
+        const usersSheet = ss.getSheetByName(USERS_SHEET_NAME); 
+        const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME); 
+        const favSheet = ss.getSheetByName(FAVORITES_SHEET_NAME); 
+        const row = findUserRow(USERS_SHEET_NAME, oldUsername); 
+        if (row === -1) return { success: false, message: '找不到原帳號' }; 
+        
+        if (newUsername && newUsername !== oldUsername) { 
+            if (findUserRow(USERS_SHEET_NAME, newUsername) !== -1) return { success: false, message: '此帳號名稱已被使用' }; 
+            usersSheet.getRange(row, 1).setValue(newUsername); 
+            const sRow = findUserRow(USER_SUMMARY_SHEET_NAME, oldUsername); 
+            if(sRow !== -1) summarySheet.getRange(sRow, 1).setValue(newUsername); 
+            const favData = favSheet.getDataRange().getValues(); 
+            for(let i=1; i<favData.length; i++) { if(favData[i][0] === oldUsername) favSheet.getRange(i+1, 1).setValue(newUsername); } 
+            const oldIncSheet = ss.getSheetByName(`Incorrect_${oldUsername}`); 
+            if(oldIncSheet) oldIncSheet.setName(`Incorrect_${newUsername}`); 
+        } 
+        if (newPassword) { usersSheet.getRange(row, 2).setValue(hashPassword(newUsername || oldUsername, newPassword)); } 
+        if (newTargetYear) { 
+            const sRow = findUserRow(USER_SUMMARY_SHEET_NAME, newUsername || oldUsername); 
+            if(sRow !== -1) summarySheet.getRange(sRow, 13).setValue(parseInt(newTargetYear)); 
+        } 
+        return { success: true, newUsername: newUsername || oldUsername }; 
+    } catch(e) { return { success: false, message: e.message }; } finally { lock.releaseLock(); } 
+}
+
+// 🔧 修復：同步支援 Pro 與 Ultra 會員的 AI 配額判斷
+function checkAndConsumeQuota(username, actionType) {
+    if (!username || username === '訪客') return { allowed: false, message: "請註冊登入後使用 AI 功能！" };
+    const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME); 
+    const row = findUserRow(USER_SUMMARY_SHEET_NAME, username);
+    if (row === -1) return { allowed: false, message: "找不到使用者資料" };
+    
+    const data = summarySheet.getRange(row, 1, 1, 21).getValues()[0];
+    const customKey = data[7] ? data[7].toString().trim() : '';
+    let tutorCnt = parseInt(data[8]) || 0; 
+    let essayCnt = parseInt(data[9]) || 0;
+    const lastDateStr = data[10] ? new Date(data[10]).toDateString() : ''; 
+    const todayStr = new Date().toDateString();
+
+    if (customKey && customKey.startsWith('AIza')) return { allowed: true, apiKey: customKey };
+
+    let plan = data[18] || 'Basic';
+    const expiryDate = data[20];
+    if (plan !== 'Basic' && expiryDate) {
+        let toleranceDate = new Date(expiryDate);
+        toleranceDate.setDate(toleranceDate.getDate() + 1);
+        if (new Date() > toleranceDate) {
+            plan = 'Basic';
+        }
+    }
+
+    if (plan === 'Ultra' || plan === '旗艦版') {
+        return { allowed: true, apiKey: SYSTEM_GEMINI_KEY };
+    }
+
+    const isPro = (plan === 'Pro' || plan === '專業版');
+    const maxTutor = isPro ? 50 : 2;
+    const maxEssay = isPro ? 5 : 1;
+
+    if (lastDateStr !== todayStr) { tutorCnt = 0; essayCnt = 0; }
+    if (actionType === 'tutor') { 
+        if (tutorCnt >= maxTutor) return { allowed: false, message: "今日 AI 解題額度已達上限！升級方案即可解鎖更多次數。" }; 
+        tutorCnt++; 
+    } else if (actionType === 'essay') { 
+        if (essayCnt >= maxEssay) return { allowed: false, message: "今日 AI 作文批改額度已達上限！升級方案即可解鎖更多次數。" }; 
+        essayCnt++; 
+    }
+    summarySheet.getRange(row, 9, 1, 3).setValues([[tutorCnt, essayCnt, new Date()]]);
+    return { allowed: true, apiKey: SYSTEM_GEMINI_KEY };
+}
+
+function refundQuota(username, actionType) {
+    if (!username || username === '訪客') return;
+    const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME); const row = findUserRow(USER_SUMMARY_SHEET_NAME, username); if (row === -1) return;
+    if (actionType === 'tutor') { let cnt = parseInt(summarySheet.getRange(row, 9).getValue()) || 0; if (cnt > 0) summarySheet.getRange(row, 9).setValue(cnt - 1); } 
+    else if (actionType === 'essay') { let cnt = parseInt(summarySheet.getRange(row, 10).getValue()) || 0; if (cnt > 0) summarySheet.getRange(row, 10).setValue(cnt - 1); }
+}
+
+function callGeminiAPI(prompt, apiKey, isJsonMode = false) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+    const payload = { contents: [{ parts: [{ text: prompt }] }] };
+    if (isJsonMode) payload.generationConfig = { responseMimeType: "application/json" };
+    const options = { method: "post", contentType: "application/json", payload: JSON.stringify(payload), muteHttpExceptions: true };
+    for (let retry = 0; retry < 3; retry++) {
+        const response = UrlFetchApp.fetch(url, options); const json = JSON.parse(response.getContentText());
+        if (json.error) { if (json.error.code === 429 || json.error.code === 503) { Utilities.sleep(3000 * (retry + 1)); continue; } throw new Error(json.error.message); }
+        if (!json.candidates || json.candidates.length === 0 || !json.candidates[0].content) throw new Error("AI 拒絕作答。");
+        let text = json.candidates[0].content.parts[0].text;
+        if (isJsonMode) { try { return JSON.parse(text); } catch(e) { throw new Error("JSON 格式爆了：" + e.message); } }
+        return text;
+    } throw new Error("AI 處理太頻繁！");
+}
+
+function aiDictionary(username, word) { 
+    const lock = LockService.getScriptLock();
+    try { 
+        const pureWord = getPureWordBackend(word).toLowerCase(); let cacheSheet = ss.getSheetByName(AI_CACHE_SHEET_NAME); const cacheData = cacheSheet.getDataRange().getValues(); 
+        for (let i = 1; i < cacheData.length; i++) { if (cacheData[i][0].toString().toLowerCase() === pureWord) { return { success: true, cached: true, data: { word: cacheData[i][0], primary: cacheData[i][1], derived: cacheData[i][2], example: cacheData[i][3], confused: cacheData[i][4] } }; } } 
+        const quotaCheck = checkAndConsumeQuota(username, 'dict'); if(!quotaCheck.allowed && quotaCheck.message.includes("訪客")) return {success:false, message: quotaCheck.message}; 
+        const apiKeyToUse = quotaCheck.apiKey || SYSTEM_GEMINI_KEY; 
+        const prompt = `你是學測專業英文辭典。查詢字彙： "${pureWord}"。
+⚠️ 防護：若不是合理的單字，在 primary 回傳：「這不是有效的英文單字！」，其餘填「無」。
+⚠️ 回傳 JSON 格式：
+{"word": "單字", 
+ "primary": "中文與詞性(15字)", 
+ "derived": "衍生意(限20字)", 
+ "example": "短例句與翻譯", 
+ "confused": "形近易混字及中文(限30字)"}`; 
+        const aiResult = callGeminiAPI(prompt, apiKeyToUse, true); 
+        lock.waitLock(5000);
+        if (aiResult.primary !== "這不是有效的英文單字！") cacheSheet.appendRow([pureWord, aiResult.primary, aiResult.derived, aiResult.example, aiResult.confused]); 
+        return { success: true, cached: false, data: aiResult }; 
+    } catch (e) { return { success: false, message: e.message }; } finally { lock.releaseLock(); }
+}
+
+function aiEssayGrading(username, topic, essayText) { 
+    try { 
+        const quotaCheck = checkAndConsumeQuota(username, 'essay'); if (!quotaCheck.allowed) return { success: false, message: quotaCheck.message }; 
+        const prompt = `你是台灣大考中心超嚴格的英文作文閱卷老師。批改此高中英文作文，滿分 20 分。
+【題目】：${topic || '未提供'}
+【內容】：
+${essayText}
+⚠️ 必須嚴格回傳以下 JSON 格式：
+{
+"scores": {
+"total": 數字,
+"content": {"score": 數字, "analysis": "內容分析"},
+"organization": {"score": 數字, "analysis": "組織分析"},
+"language": {"score": 數字, "analysis": "語言分析"},
+"grammar": {"score": 數字, "analysis": "文法分析"},
+"spelling": {"score": 數字, "analysis": "拼字分析"}
+},
+"level": "優/可/差",
+"overallComment": "整體評語",
+"suggestions": "修改建議",
+"keyImprovements": "改寫重點(條列式)"
+}`; 
+        return { success: true, data: callGeminiAPI(prompt, quotaCheck.apiKey, true) }; 
+    } catch (e) { refundQuota(username, 'essay'); return { success: false, message: "AI 錯誤：" + e.message }; } 
+}
+
+function aiTutor(username, question, doubt) { 
+    try { 
+        const quotaCheck = checkAndConsumeQuota(username, 'tutor'); if (!quotaCheck.allowed) return { success: false, message: quotaCheck.message }; 
+        const prompt = `你是高中英文補教名師。用繁體中文100字內精準解答。
+題目：
+"${question}"
+學生盲點：
+"${doubt}"`; 
+        return { success: true, data: callGeminiAPI(prompt, quotaCheck.apiKey, false) }; 
+    } catch (e) { refundQuota(username, 'tutor'); return { success: false, message: "AI 錯誤：" + e.message }; } 
+}
+
+function uploadAvatarToDrive(username, base64Data) { 
+    const lock = LockService.getScriptLock(); 
+    try { 
+        lock.waitLock(15000); 
+        const folderName = "VocabMaster_Avatars"; 
+        let folders = DriveApp.getFoldersByName(folderName); 
+        let folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName); 
+        folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); 
+        
+        const splitBase = base64Data.split(','); 
+        const type = splitBase[0].split(';')[0].replace('data:', ''); 
+        const byteCharacters = Utilities.base64Decode(splitBase[1]); 
+        const blob = Utilities.newBlob(byteCharacters, type, username + "_avatar.jpg"); 
+        const file = folder.createFile(blob); 
+        
+        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); 
+        const directUrl = `https://lh3.googleusercontent.com/d/${file.getId()}`; 
+        
+        const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME); 
+        const row = findUserRow(USER_SUMMARY_SHEET_NAME, username); 
+        if (row !== -1) { summarySheet.getRange(row, 5).setValue(directUrl); } 
+        return { success: true, url: directUrl, message: "大頭貼已上傳並轉換為 URL！" }; 
+    } catch(e) { 
+        return { success: false, message: "上傳失敗：" + e.message }; 
+    } finally { 
+        lock.releaseLock(); 
+    } 
+}
+
+function getVocabByLevel(level) { 
+    const allWordsData = getCleanWordsData(); 
+    const targetLvl = String(level).replace(/\D/g, '');
+    const filtered = allWordsData.filter(row => String(row[2]).replace(/\D/g, '') === targetLvl).map(row => { const pure = getPureWordBackend(row[0]); return { word: row[0], pureWord: pure, meaning: row[1], firstLetter: pure.charAt(0).toUpperCase() }; }); 
+    return { success: true, words: filtered }; 
+}
+
+function getFavorites(username) { 
+    const favSheet = ss.getSheetByName(FAVORITES_SHEET_NAME); const lastRow = favSheet.getLastRow(); 
+    if (lastRow < 2) return { success: true, words: [] }; 
+    const data = favSheet.getRange(2, 1, lastRow - 1, 3).getValues(); 
+    const userFavs = data.filter(row => row[0] === username).map(row => { const pure = getPureWordBackend(row[1]); return { word: row[1], pureWord: pure, meaning: row[2], firstLetter: pure.charAt(0).toUpperCase() }; }); 
+    const uniqueFavs = []; const map = new Set(); 
+    for (const item of userFavs) { if (!map.has(item.word)) { map.add(item.word); uniqueFavs.push(item); } } 
+    return { success: true, words: uniqueFavs.reverse() }; 
+}
+
+function toggleFavorite(username, word, meaning, isAdding) { 
+    const lock = LockService.getScriptLock(); 
+    try { 
+        lock.waitLock(10000); const favSheet = ss.getSheetByName(FAVORITES_SHEET_NAME); const data = favSheet.getDataRange().getValues(); let rowIndex = -1; 
+        for (let i = 1; i < data.length; i++) { if (data[i][0] === username && data[i][1] === word) { rowIndex = i + 1; break; } } 
+        if (isAdding && rowIndex === -1) { favSheet.appendRow([username, word, meaning || '自訂單字']); } 
+        else if (!isAdding && rowIndex !== -1) { favSheet.deleteRow(rowIndex); } 
+        return { success: true }; 
+    } catch (e) { return { success: false, message: e.toString() }; } finally { lock.releaseLock(); } 
+}
+
+// 🚀 更新：加入動態計算打卡天數與防呆機制
+function getProfileData(username) { 
+    const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME); 
+    let row = findUserRow(USER_SUMMARY_SHEET_NAME, username);
+    
+    // 💡 防呆：如果找不到這名使用者的資料行 (可能是不小心被刪除了，或是舊帳號未同步)，自動幫他補建一行
+    if (row === -1) {
+        summarySheet.appendRow([username, 0, 0, new Date(0), '👤', 0, false, '', 0, 0, new Date(), 0, getCurrentSeason(), '', '', '{}', '', '[]']);
+        row = summarySheet.getLastRow();
+        const cache = CacheService.getScriptCache();
+        cache.put(`row_${USER_SUMMARY_SHEET_NAME}_${username}`, row.toString(), 21600);
+    }
+    
+    // 擴充抓取到第 21 欄
+    const data = summarySheet.getRange(row, 1, 1, 21).getValues()[0]; 
+    let isMissingYear = (data[12] === '' || data[12] === undefined);
+    
+    // 檢查 LINE 是否已綁定 (從 Users 表抓取)
+    let isLineBound = false;
+    let pushPref = true;
+    const usersSheet = ss.getSheetByName(USERS_SHEET_NAME);
+    const uRow = findUserRow(USERS_SHEET_NAME, username);
+    if (uRow !== -1) {
+        const uRangeVals = usersSheet.getRange(uRow, 8, 1, 2).getValues()[0];
+        const lineUid = uRangeVals[0];
+        const prefVal = uRangeVals[1];
+        if (lineUid) isLineBound = true;
+        if (prefVal === false || prefVal === 'false' || prefVal === 0) pushPref = false;
+    }
+    
+    let teamName = data[16] ? data[16].toString().trim() : '';
+    let teamCode = '';
+    if (teamName) {
+        const teamsSheet = ss.getSheetByName('Teams');
+        if (teamsSheet) {
+            const tData = teamsSheet.getDataRange().getValues();
+            for(let i=1; i<tData.length; i++) {
+                if(tData[i][1] === teamName) { teamCode = tData[i][0]; break; }
+            }
+        }
+    }
+    
+    let vocabProgress = [];
+    try { vocabProgress = JSON.parse(data[17] || '[]'); } catch(e) {}
+
+    // 動態計算連續打卡天數
+    let activityLog = {};
+    try { activityLog = JSON.parse(data[15] || '{}'); } catch(e) {}
+    let checkInDays = getStreak(activityLog);
+
+    // 計算各 Level 的單字進度
+    let levelStats = { 1: {t:0, v:0}, 2: {t:0, v:0}, 3: {t:0, v:0}, 4: {t:0, v:0}, 5: {t:0, v:0}, 6: {t:0, v:0} };
+    try {
+        const cache = CacheService.getScriptCache();
+        let map1 = cache.get('wordLevelMap_1');
+        let map2 = cache.get('wordLevelMap_2');
+        let tals = cache.get('levelTotals');
+        let wordMap = {};
+        let totalsObj = null;
+
+        if (map1 && map2 && tals) {
+            wordMap = Object.assign(JSON.parse(map1), JSON.parse(map2));
+            totalsObj = JSON.parse(tals);
+        } else {
+            const allWordsData = getCleanWordsData();
+            let half = Math.floor(allWordsData.length / 2);
+            let obj1 = {}, obj2 = {};
+            totalsObj = {1:0, 2:0, 3:0, 4:0, 5:0, 6:0};
+            
+            allWordsData.forEach((r, idx) => {
+                const lvl = String(r[2]).replace(/\D/g, '');
+                if (lvl && totalsObj[lvl] !== undefined) {
+                    totalsObj[lvl]++;
+                    let w = String(r[0]).trim();
+                    let idxx = w.indexOf('(');
+                    let pure = idxx > -1 ? w.substring(0, idxx).trim() : w;
+                    if (idx < half) obj1[pure] = lvl;
+                    else obj2[pure] = lvl;
+                }
+            });
+            wordMap = Object.assign({}, obj1, obj2);
+            cache.put('wordLevelMap_1', JSON.stringify(obj1), 21600);
+            cache.put('wordLevelMap_2', JSON.stringify(obj2), 21600);
+            cache.put('levelTotals', JSON.stringify(totalsObj), 21600);
+        }
+
+        for (let k in totalsObj) {
+            if (levelStats[k]) levelStats[k].t = totalsObj[k];
+        }
+
+        vocabProgress.forEach(word => {
+            let lvl = wordMap[word];
+            if (lvl && levelStats[lvl]) {
+                levelStats[lvl].v++;
+            }
+        });
+    } catch(e) {}
+
+    // 處理過期方案
+    let plan = data[18] || 'Basic';
+    let cycle = data[19] || 'monthly';
+    let expiryDate = data[20];
+    let justExpired = false;
+    
+    if (plan !== 'Basic' && expiryDate) {
+        // 增加 1 天寬限期 (24 小時)
+        let toleranceDate = new Date(expiryDate);
+        toleranceDate.setDate(toleranceDate.getDate() + 1);
+        
+        if (new Date() > toleranceDate) {
+            plan = 'Basic';
+            cycle = 'monthly';
+            expiryDate = '';
+            summarySheet.getRange(row, 19).setValue('Basic');
+            summarySheet.getRange(row, 20).setValue('monthly');
+            summarySheet.getRange(row, 21).setValue('');
+            justExpired = true;
+        }
+    }
+
+    return { success: true, totalAnswered: data[1], totalCorrect: data[2], correctRate: data[1] === 0 ? '0%' : (data[2] / data[1] * 100).toFixed(2) + '%', avatar: data[4], hasApiKey: !!data[7], tutorUsed: data[8] || 0, essayUsed: data[9] || 0, totalXP: data[11] || 0, targetYear: data[12], needsGradeUpdate: isMissingYear, badges: data[13] || '', avatarFrame: data[14] || '', activityLog: data[15] || '{}', teamName: teamName, teamCode: teamCode, vocabProgress: vocabProgress, levelStats: levelStats, checkInDays: checkInDays, isLineBound: isLineBound, pushPref: pushPref, plan: plan, cycle: cycle, expiryDate: expiryDate, justExpired: justExpired };
+}
+
+function togglePushPref(username, isEnabled) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(10000);
+        const sheet = ss.getSheetByName(USERS_SHEET_NAME);
+        const row = findUserRow(USERS_SHEET_NAME, username);
+        if (row === -1) return { success: false, message: '找不到帳號。' };
+        sheet.getRange(row, 9).setValue(isEnabled);
+        return { success: true };
+    } catch(e) {
+        return { success: false, message: e.message };
+    } finally {
+        lock.releaseLock();
+    }
+}
+
+function updateApiKey(username, apiKey) { 
+    const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME); const row = findUserRow(USER_SUMMARY_SHEET_NAME, username); 
+    if (row !== -1) { summarySheet.getRange(row, 8).setValue(apiKey); return { success: true, message: 'API Key 綁定成功！' }; } 
+    return { success: false }; 
+}
+
+// ==========================================
+// 忘記密碼與意見回饋邏輯
+// ==========================================
+function submitFeedback(username, message) {
+    const sheet = ss.getSheetByName('Feedback');
+    if (!sheet) return { success: false, message: '系統錯誤：找不到 Feedback 表單' };
+    sheet.appendRow([new Date(), username || '訪客', message]);
+    return { success: true, message: '我們已收到您的寶貴意見，將會盡快處理！' };
+}
+
+function generateRandomPassword() {
+    const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    let pass = "";
+    for (let i = 0; i < 8; i++) pass += chars.charAt(Math.floor(Math.random() * chars.length));
+    return pass;
+}
+
+function bindEmail(username, email) {
+    const row = findUserRow(USERS_SHEET_NAME, username);
+    if(row === -1) return {success: false, message: '找不到帳號'};
+    ss.getSheetByName(USERS_SHEET_NAME).getRange(row, 6).setValue(email);
+    return {success: true};
+}
+
+function forgotPassword(username) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(5000);
+        const row = findUserRow(USERS_SHEET_NAME, username);
+        if (row === -1) return { success: false, message: '找不到此帳號' };
+        
+        const usersSheet = ss.getSheetByName(USERS_SHEET_NAME);
+        const savedEmail = usersSheet.getRange(row, 6).getValue();
+        
+        if (!savedEmail) return { success: false, message: '此帳號未綁定電子郵件，無法自動重置，請聯絡管理員。' };
+        
+        const newPass = generateRandomPassword();
+        const newHash = hashPassword(username, newPass);
+        
+        try {
+            MailApp.sendEmail({
+                to: savedEmail,
+                subject: "Vocab Nexus - 密碼重置通知",
+                htmlBody: `<p>親愛的 <b>${username}</b> 您好，</p>
+                           <p>您的密碼已成功重置！以下是系統為您產生的隨機臨時密碼：</p>
+                           <h2 style="color:#3b82f6; background:#f8fafc; padding:10px; display:inline-block; border-radius:8px;">${newPass}</h2>
+                           <p>請使用此密碼登入，並<b>強烈建議您登入後，立即前往「個人檔案」修改為您自己熟悉的密碼</b>。</p>
+                           <p>祝 學習愉快！<br>Vocab Nexus 團隊敬上</p>`
+            });
+            
+            usersSheet.getRange(row, 2).setValue(newHash); 
+            return { success: true, message: '隨機密碼已寄至您的信箱，請查收！' };
+            
+        } catch(mailError) {
+            return { success: false, message: '寄信權限遭拒絕！請開發者進入 GAS 重新發布為「新版本」以授予寄信權限。' };
+        }
+    } catch(e) {
+        return { success: false, message: e.message };
+    } finally {
+        lock.releaseLock();
+    }
+}
+
+function forceAuth() {
+    MailApp.sendEmail(Session.getActiveUser().getEmail(), "觸發授權專用", "看到這封信代表權限開啟成功！");
+}
+
+// ==========================================
+// 輔助函式：自動建立缺失的表單
+// ==========================================
+function ensureSheetExists(sheetName, headers) {
+    let sheet = ss.getSheetByName(sheetName);
+    if (!sheet) {
+        sheet = ss.insertSheet(sheetName);
+        if (headers) sheet.appendRow(headers);
+    }
+    return sheet;
+}
+
+// ==========================================
+// 戰隊管理員 API
+// ==========================================
+function manageTeamAdmin(teamName, username, targetUser, adminAction) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(10000);
+        const teamsSheet = ss.getSheetByName('Teams');
+        if (!teamsSheet) return { success: false, message: '找不到 Teams 表單' };
+        const data = teamsSheet.getDataRange().getValues();
+        let targetRow = -1;
+        let admin1 = '';
+        let admin2 = '';
+        
+        for (let i = 1; i < data.length; i++) {
+            if (data[i][1] === teamName) {
+                targetRow = i + 1;
+                admin1 = data[i][2];
+                admin2 = data[i][4];
+                break;
+            }
+        }
+        
+        if (targetRow === -1) return { success: false, message: '戰隊不存在' };
+        if (username !== admin1) return { success: false, message: '只有創立者 (Admin1) 才能變更管理員權限' };
+        if (targetUser === admin1) return { success: false, message: '不能變更創立者的權限' };
+        
+        if (adminAction === 'promote') {
+            if (admin2 && admin2 !== targetUser) return { success: false, message: '目前已有一位副管理員，請先解除原有副管理員再升級他人' };
+            teamsSheet.getRange(targetRow, 5).setValue(targetUser); // Col 5 is Admin2
+            pushSystemMessage(teamName, `📢 創立者 ${admin1} 已將 ${targetUser} 升級為副管理員！`);
+            return { success: true, message: `已將 ${targetUser} 升級為副管理員` };
+        } else if (adminAction === 'demote') {
+            if (admin2 !== targetUser) return { success: false, message: '該使用者並非副管理員' };
+            teamsSheet.getRange(targetRow, 5).setValue('');
+            pushSystemMessage(teamName, `📢 創立者 ${admin1} 已將 ${targetUser} 解除副管理員職務`);
+            return { success: true, message: `已解除 ${targetUser} 的副管理員權限` };
+        }
+        return { success: false, message: '無效的操作' };
+    } catch(e) {
+        return { success: false, message: e.message };
+    } finally {
+        lock.releaseLock();
+    }
+}
+
+// 踢除組員 API (雙重確認制)
+function kickTeamMember(teamName, username, targetUser) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(10000);
+        const teamsSheet = ss.getSheetByName('Teams');
+        const summarySheet = ss.getSheetByName('UserSummary');
+        
+        if (!teamsSheet || !summarySheet) return { success: false, message: '找不到相關表單' };
+        
+        const data = teamsSheet.getDataRange().getValues();
+        let targetRow = -1;
+        let admin1 = '';
+        let admin2 = '';
+        let kickReqRaw = '';
+        
+        for (let i = 1; i < data.length; i++) {
+            if (data[i][1] === teamName) {
+                targetRow = i + 1;
+                admin1 = data[i][2];
+                admin2 = data[i][4];
+                kickReqRaw = data[i][5];
+                break;
+            }
+        }
+        
+        if (targetRow === -1) return { success: false, message: '戰隊不存在' };
+        if (username !== admin1 && username !== admin2) return { success: false, message: '您不是管理員，無法執行此操作' };
+        if (targetUser === admin1) return { success: false, message: '不能踢除創立者' };
+        
+        let kickReq = {};
+        if (kickReqRaw) {
+            try { kickReq = JSON.parse(kickReqRaw); } catch(e) {}
+        }
+        
+        // 檢查目標使用者是否真的在該戰隊中
+        const dataSummary = summarySheet.getDataRange().getValues();
+        let userRow = -1;
+        for (let i=1; i<dataSummary.length; i++) {
+             if (dataSummary[i][0] === targetUser) { userRow = i+1; break; }
+        }
+        
+        if (userRow === -1 || summarySheet.getRange(userRow, 17).getValue() !== teamName) {
+            return { success: false, message: '該使用者不在您的戰隊中' };
+        }
+        
+        // 處理踢除請求
+        if (!kickReq[targetUser]) kickReq[targetUser] = [];
+        
+        if (!kickReq[targetUser].includes(username)) {
+            kickReq[targetUser].push(username);
+        }
+        
+        let neededAdmins = (admin1 && admin2) ? 2 : 1;
+        
+        if (kickReq[targetUser].length >= neededAdmins) {
+            // 所有管理員皆同意，執行踢除
+            summarySheet.getRange(userRow, 17).setValue(''); // 移除使用者的戰隊歸屬
+            delete kickReq[targetUser]; // 清除請求紀錄
+            teamsSheet.getRange(targetRow, 6).setValue(JSON.stringify(kickReq));
+            
+            // 如果目標使用者是 admin2，順便解除職務
+            if (targetUser === admin2) {
+                teamsSheet.getRange(targetRow, 5).setValue('');
+            }
+            
+            pushSystemMessage(teamName, `🚨 管理員已將 ${targetUser} 踢出戰隊`);
+            return { success: true, message: `已將 ${targetUser} 踢出戰隊` };
+        } else {
+            // 需要雙重確認
+            teamsSheet.getRange(targetRow, 6).setValue(JSON.stringify(kickReq));
+            pushSystemMessage(teamName, `🚨 管理員 ${username} 已發起踢除 ${targetUser} 的請求 (需所有管理員同意)`);
+            return { success: true, message: `已發起踢除請求，等待另一位管理員同意` };
+        }
+        
+    } catch(e) {
+        return { success: false, message: e.message };
+    } finally {
+        lock.releaseLock();
+    }
+}
+
+// ==========================================
+// 社群貼文 API
+// ==========================================
+function getPosts() {
+    try {
+        const postsSheet = ensureSheetExists('Posts', ['PostID', 'Author', 'Content', 'Timestamp', 'Likes', 'Comments']);
+        if (postsSheet.getLastRow() < 2) return { success: true, posts: [] };
+        
+        const data = postsSheet.getRange(2, 1, postsSheet.getLastRow() - 1, 6).getValues();
+        let posts = data.map(r => {
+            let likes = [];
+            let comments = [];
+            try { if (r[4]) likes = JSON.parse(r[4]); } catch(e) {}
+            try { if (r[5]) comments = JSON.parse(r[5]); } catch(e) {}
+            return {
+                id: r[0],
+                author: r[1],
+                content: r[2],
+                timestamp: r[3],
+                likes: likes,
+                comments: comments
+            };
+        });
+        
+        // 取得大頭貼
+        const summarySheet = ss.getSheetByName('UserSummary');
+        const usersData = summarySheet.getDataRange().getValues();
+        const avatarMap = {};
+        for(let i=1; i<usersData.length; i++) {
+            avatarMap[usersData[i][0]] = usersData[i][4] || '🎓';
+        }
+        
+        posts.forEach(p => {
+            p.avatar = avatarMap[p.author] || '🎓';
+            p.comments.forEach(c => {
+                c.avatar = avatarMap[c.author] || '🎓';
+            });
+        });
+        
+        posts.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        return { success: true, posts: posts.slice(0, 100) };
+    } catch(e) { return { success: false, message: e.message }; }
+}
+
+function createPost(username, content) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(5000);
+        const postsSheet = ensureSheetExists('Posts', ['PostID', 'Author', 'Content', 'Timestamp', 'Likes', 'Comments']);
+        const id = Utilities.getUuid();
+        postsSheet.appendRow([id, username, content, new Date(), '[]', '[]']);
+        return { success: true, message: '貼文發布成功' };
+    } catch(e) { return { success: false, message: e.message }; } finally { lock.releaseLock(); }
+}
+
+function likePost(postId, username) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(5000);
+        const postsSheet = ensureSheetExists('Posts', ['PostID', 'Author', 'Content', 'Timestamp', 'Likes', 'Comments']);
+        const data = postsSheet.getDataRange().getValues();
+        for (let i = 1; i < data.length; i++) {
+            if (data[i][0] === postId) {
+                let likes = [];
+                try { if (data[i][4]) likes = JSON.parse(data[i][4]); } catch(e) {}
+                const idx = likes.indexOf(username);
+                if (idx > -1) likes.splice(idx, 1);
+                else likes.push(username);
+                postsSheet.getRange(i + 1, 5).setValue(JSON.stringify(likes));
+                return { success: true };
+            }
+        }
+        return { success: false, message: '找不到貼文' };
+    } catch(e) { return { success: false, message: e.message }; } finally { lock.releaseLock(); }
+}
+
+function commentPost(postId, username, content, replyToId) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(5000);
+        const postsSheet = ensureSheetExists('Posts', ['PostID', 'Author', 'Content', 'Timestamp', 'Likes', 'Comments']);
+        const data = postsSheet.getDataRange().getValues();
+        for (let i = 1; i < data.length; i++) {
+            if (data[i][0] === postId) {
+                let comments = [];
+                try { if (data[i][5]) comments = JSON.parse(data[i][5]); } catch(e) {}
+                let cId = new Date().getTime().toString() + Math.floor(Math.random()*1000).toString();
+                comments.push({ id: cId, author: username, content: content, timestamp: new Date(), replyTo: replyToId || null });
+                postsSheet.getRange(i + 1, 6).setValue(JSON.stringify(comments));
+                return { success: true, commentId: cId };
+            }
+        }
+        return { success: false, message: '找不到貼文' };
+    } catch(e) { return { success: false, message: e.message }; } finally { lock.releaseLock(); }
+}
+
+function toggleCommentLike(postId, commentId, username) {
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(5000);
+        const postsSheet = ss.getSheetByName('Posts') || SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Posts');
+        if(!postsSheet) return { success: false, message: '找不到 Posts 工作表' };
+        
+        const data = postsSheet.getDataRange().getValues();
+        for (let i = 1; i < data.length; i++) {
+            if (String(data[i][0]) === String(postId)) {
+                let comments = [];
+                try { if (data[i][5]) comments = JSON.parse(data[i][5]); } catch(e) {}
+                let changed = false;
+                
+                const targetU = String(username).trim();
+                
+                comments.forEach(c => {
+                    let cid = c.id || c.timestamp;
+                    if (String(cid) === String(commentId)) {
+                        c.likes = c.likes || [];
+                        let idx = c.likes.indexOf(targetU);
+                        if (idx > -1) c.likes.splice(idx, 1);
+                        else c.likes.push(targetU);
+                        changed = true;
+                    }
+                    if (c.replies) {
+                        c.replies.forEach(r => {
+                            let rid = r.id || r.timestamp;
+                            if (String(rid) === String(commentId)) {
+                                r.likes = r.likes || [];
+                                let idx = r.likes.indexOf(targetU);
+                                if (idx > -1) r.likes.splice(idx, 1);
+                                else r.likes.push(targetU);
+                                changed = true;
+                            }
+                        });
+                    }
+                });
+                
+                if (changed) postsSheet.getRange(i + 1, 6).setValue(JSON.stringify(comments));
+                return { success: true };
+            }
+        }
+        return { success: false, message: '找不到貼文' };
+    } catch(e) { 
+        return { success: false, message: e.message }; 
+    } finally { 
+        lock.releaseLock(); 
+    }
+}
+
+// ==========================================
+// 私訊 API
+// ==========================================
+function getMyInbox(username) {
+    try {
+        const dmsSheet = ensureSheetExists('DMs', ['MsgID', 'Sender', 'Receiver', 'Content', 'Timestamp', 'IsRead']);
+        if (dmsSheet.getLastRow() < 2) return { success: true, inbox: [] };
+        const data = dmsSheet.getDataRange().getValues();
+        let map = {};
+        for(let i=1; i<data.length; i++) {
+            let s = data[i][1]; let r = data[i][2];
+            let time = new Date(data[i][4]);
+            
+            let displayMsg = data[i][3];
+            try {
+                let parsed = JSON.parse(displayMsg);
+                if (parsed && typeof parsed === 'object') {
+                    if (parsed.text) displayMsg = parsed.text;
+                    else if (parsed.content) displayMsg = parsed.content;
+                }
+            } catch (e) {}
+            
+            if(s === username) { map[r] = { user: r, lastMsg: displayMsg, time: time, lastSender: s }; }
+            else if(r === username) { map[s] = { user: s, lastMsg: displayMsg, time: time, lastSender: s }; }
+        }
+        let list = Object.values(map).sort((a,b) => b.time - a.time);
+        return { success: true, inbox: list };
+    } catch(e) { return { success: false, message: e.message }; }
+}
+
+function syncDM(username, otherUser, type, payload) {
+    if (!otherUser) return { success: false, message: 'Missing otherUser' };
+    const dmsSheet = ensureSheetExists('DMs', ['MsgID', 'Sender', 'Receiver', 'Content', 'Timestamp', 'IsRead']);
+    
+    try {
+        if (type === 'get') {
+            const summarySheet = ss.getSheetByName('UserSummary');
+            let avatarMap = {};
+            if (summarySheet) {
+                const usersData = summarySheet.getDataRange().getValues();
+                for(let i=1; i<usersData.length; i++) { avatarMap[usersData[i][0]] = usersData[i][4] || '👤'; }
+            }
+
+            const data = dmsSheet.getDataRange().getValues();
+            let msgs = [];
+            const targetU = String(username).trim();
+            const targetO = String(otherUser).trim();
+            
+            for (let i = 1; i < data.length; i++) {
+                const sender = String(data[i][1]).trim();
+                const receiver = String(data[i][2]).trim();
+                
+                if ((sender === targetU && receiver === targetO) || (sender === targetO && receiver === targetU)) {
+                    let content = data[i][3];
+                    let msgObj;
+                    let rawDate = new Date(data[i][4]);
+                    if (isNaN(rawDate.getTime())) rawDate = new Date();
+
+                    try {
+                        msgObj = JSON.parse(content);
+                        if (typeof msgObj !== 'object' || msgObj === null) throw new Error('Not an object');
+                        if (!msgObj.text && !msgObj.content) throw new Error('No text');
+                        if (!msgObj.sender) msgObj.sender = sender;
+                        if (!msgObj.text) msgObj.text = msgObj.content; // fallback
+                        if (!msgObj.time) msgObj.time = Utilities.formatDate(rawDate, "Asia/Taipei", "HH:mm");
+                        if (!msgObj.rawTime) msgObj.rawTime = rawDate.toISOString();
+                    } catch(e) {
+                        msgObj = {
+                            id: data[i][0] || 'old_'+i,
+                            sender: sender,
+                            text: content,
+                            time: Utilities.formatDate(rawDate, "Asia/Taipei", "HH:mm"),
+                            rawTime: rawDate.toISOString()
+                        };
+                    }
+                    msgObj.avatar = avatarMap[sender] || '👤';
+                    msgs.push(msgObj);
+                }
+            }
+            return { success: true, messages: msgs.slice(-100) };
+        }
+        
+        const lock = LockService.getScriptLock();
+        lock.waitLock(5000);
+        
+        if (type === 'send') {
+            const senderClean = String(username).trim();
+            const receiverClean = String(otherUser).trim();
+            dmsSheet.appendRow([payload.id, senderClean, receiverClean, JSON.stringify(payload), new Date(), false]);
+            lock.releaseLock();
+            return { success: true };
+        }
+        
+        if (type === 'unsend') {
+            const senderClean = String(username).trim();
+            const receiverClean = String(otherUser).trim();
+            const data = dmsSheet.getDataRange().getValues();
+            for (let i = data.length - 1; i >= 1; i--) {
+                const sender = String(data[i][1]).trim();
+                const receiver = String(data[i][2]).trim();
+                if (((sender === senderClean && receiver === receiverClean) || (sender === receiverClean && receiver === senderClean)) && data[i][0] === payload.id) {
+                    let m;
+                    try { m = JSON.parse(data[i][3]); } catch(e) { m = {id: payload.id}; }
+                    if (m.sender !== username && username !== 'System') {
+                        lock.releaseLock();
+                        return { success: false, message: '無權限' };
+                    }
+                    m.text = '此訊息已收回';
+                    m.isUnsent = true;
+                    m.reactions = {};
+                    dmsSheet.getRange(i+1, 4).setValue(JSON.stringify(m));
+                    lock.releaseLock();
+                    return { success: true };
+                }
+            }
+            lock.releaseLock();
+            return { success: false, message: '找不到該訊息' };
+        }
+
+        if (type === 'replace') {
+            const senderClean = String(username).trim();
+            const receiverClean = String(otherUser).trim();
+            const data = dmsSheet.getDataRange().getValues();
+            for (let i = data.length - 1; i >= 1; i--) {
+                const sender = String(data[i][1]).trim();
+                const receiver = String(data[i][2]).trim();
+                if (((sender === senderClean && receiver === receiverClean) || (sender === receiverClean && receiver === senderClean)) && data[i][0] === payload.id) {
+                    dmsSheet.getRange(i+1, 4).setValue(JSON.stringify(payload));
+                    lock.releaseLock();
+                    return { success: true };
+                }
+            }
+            lock.releaseLock();
+            return { success: false, message: '找不到該訊息' };
+        }
+    } catch (e) { return { success: false, message: e.message }; }
+}
+
+// ==========================================
+// 🚀 LINE 每日推播通知 (手動設定觸發器)
+// ==========================================
+function sendDailyPushNotifications() {
+    const usersSheet = ss.getSheetByName(USERS_SHEET_NAME);
+    const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME);
+    const uData = usersSheet.getDataRange().getValues();
+    const sData = summarySheet.getDataRange().getValues();
+    const channelToken = scriptProps.getProperty('LINE_CHANNEL_TOKEN') || 'Uxdm520DRvL5r2uuqp5dRwfnBVSzC5PAxoJf/6lGHKfb6vGwGCtYEKUkQDORLyqLujrfPc8Sk9WQBWa/PdIxQS5Bb0lFzi/mNOTsotq2qm8nZKtYheSq+mVStxLoU8lC2DfELj/G3ZM2HKIts6nGOAdB04t89/1O/w1cDnyilFU=';
+    
+    if (!channelToken) {
+        console.error('尚未設定 LINE_CHANNEL_TOKEN，無法發送推播！');
+        return;
+    }
+
+    // Map summary data by username
+    let summaryMap = {};
+    for (let i = 1; i < sData.length; i++) {
+        let actLog = {};
+        try { actLog = JSON.parse(sData[i][15] || '{}'); } catch(e) {}
+        summaryMap[sData[i][0]] = {
+            plan: sData[i][18] || 'Basic',
+            expiryDate: sData[i][20],
+            streak: getStreak(actLog)
+        };
+    }
+
+    const pushUrl = 'https://api.line.me/v2/bot/message/push'; 
+    let sentCount = 0;
+    
+    for (let i = 1; i < uData.length; i++) {
+        let username = uData[i][0];
+        let uid = uData[i][7]; // Col H
+        let pushPref = uData[i][8]; // Col I
+        
+        if (pushPref === false || pushPref === 'false' || pushPref === 0) continue;
+        
+        if (uid && uid.toString().trim().length === 33 && uid.toString().trim().startsWith('U')) {
+            let uidStr = uid.toString().trim();
+            let sInfo = summaryMap[username] || { plan: 'Basic', streak: 0 };
+            
+            let titleText = sInfo.plan === 'Basic' 
+                ? '💡 早安 ' + username + '！'
+                : '💡 早安尊貴的 ' + sInfo.plan + ' 會員 (' + username + ')！';
+                
+            let streakDesc = sInfo.streak > 0 ? '🔥 ' + sInfo.streak + ' 天' : '尚未開始';
+            
+            let contentsArray = [
+                {
+                    "type": "box",
+                    "layout": "horizontal",
+                    "contents": [
+                        { "type": "text", "text": "連續打卡天數", "size": "sm", "color": "#888888", "flex": 2 },
+                        { "type": "text", "text": streakDesc, "size": "sm", "color": (sInfo.streak > 0 ? "#ff4500" : "#888888"), "weight": "bold", "align": "end", "flex": 1 }
+                    ]
+                }
+            ];
+            
+            if (sInfo.plan === 'Basic') {
+                contentsArray.push({
+                    "type": "box",
+                    "layout": "horizontal",
+                    "margin": "md",
+                    "contents": [
+                        { "type": "text", "text": "今日免費測驗額度", "size": "sm", "color": "#888888", "flex": 2 },
+                        { "type": "text", "text": "50 題", "size": "sm", "color": "#3b82f6", "weight": "bold", "align": "end", "flex": 1 }
+                    ]
+                });
+            } else {
+                contentsArray.push({
+                    "type": "box",
+                    "layout": "horizontal",
+                    "margin": "md",
+                    "contents": [
+                        { "type": "text", "text": "今日測驗額度", "size": "sm", "color": "#888888", "flex": 2 },
+                        { "type": "text", "text": "無限 ♾️", "size": "sm", "color": "#3b82f6", "weight": "bold", "align": "end", "flex": 1 }
+                    ]
+                });
+                
+                if (sInfo.expiryDate) {
+                    let expDate = new Date(sInfo.expiryDate);
+                    let now = new Date();
+                    let diffDays = Math.ceil((expDate.getTime() - now.getTime()) / (1000 * 3600 * 24));
+                    if (diffDays >= 0 && diffDays <= 5) {
+                        contentsArray.push({
+                            "type": "text",
+                            "text": "⏳ 提醒您，您的方案將於 " + diffDays + " 天後到期，別忘了續約喔！",
+                            "size": "xs",
+                            "color": "#eab308",
+                            "wrap": true,
+                            "margin": "lg",
+                            "weight": "bold"
+                        });
+                    }
+                }
+            }
+            
+            let flexBubble = {
+                "type": "bubble",
+                "size": "mega",
+                "body": {
+                    "type": "box",
+                    "layout": "vertical",
+                    "contents": [
+                        { "type": "text", "text": "Vocab Nexus", "weight": "bold", "color": "#3b82f6", "size": "sm" },
+                        { "type": "text", "text": "每日打卡提醒", "weight": "bold", "size": "xl", "margin": "md" },
+                        { "type": "text", "text": titleText, "size": "sm", "color": "#555555", "wrap": true, "margin": "lg", "weight": "bold" },
+                        { "type": "separator", "margin": "xl" },
+                        { "type": "box", "layout": "vertical", "margin": "xl", "spacing": "sm", "contents": contentsArray },
+                        { "type": "separator", "margin": "xl" },
+                        { "type": "text", "text": "⚠️ 溫馨提醒：別忘了去「錯題本」複習曾經答錯的單字，針對弱點加強才是進步的關鍵！", "wrap": true, "size": "xs", "color": "#aaaaaa", "margin": "xl" }
+                    ]
+                },
+                "footer": {
+                    "type": "box",
+                    "layout": "vertical",
+                    "spacing": "sm",
+                    "contents": [
+                        {
+                            "type": "box",
+                            "layout": "vertical",
+                            "contents": [
+                                {
+                                    "type": "text",
+                                    "text": "🚀 點擊開啟 Vocab Nexus",
+                                    "color": "#ffffff",
+                                    "align": "center",
+                                    "weight": "bold",
+                                    "size": "md"
+                                }
+                            ],
+                            "paddingAll": "12px",
+                            "background": {
+                                "type": "linearGradient",
+                                "angle": "90deg",
+                                "startColor": "#3b82f6",
+                                "endColor": "#6366f1"
+                            },
+                            "cornerRadius": "100px",
+                            "action": {
+                                "type": "uri",
+                                "label": "前往 Vocab Nexus",
+                                "uri": "https://vocab.yangtechnology.com/"
+                            }
+                        }
+                    ]
+                }
+            };
+            
+            let payload = {
+                to: uidStr,
+                messages: [{ 
+                    type: 'flex', 
+                    altText: 'Vocab Nexus 每日推播提醒已送達', 
+                    contents: flexBubble 
+                }]
+            };
+            
+            try {
+                UrlFetchApp.fetch(pushUrl, {
+                    method: 'post',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + channelToken },
+                    payload: JSON.stringify(payload)
+                });
+                sentCount++;
+            } catch(e) {
+                console.error('推播失敗 (UID: ' + uidStr + '): ', e);
+            }
+        }
+    }
+    console.log('推播發送完畢，共成功發送給 ' + sentCount + ' 位使用者。');
+}
