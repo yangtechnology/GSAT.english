@@ -1568,9 +1568,9 @@ function getProfileData(username) {
     let levelStats = { 1: {t:0, v:0}, 2: {t:0, v:0}, 3: {t:0, v:0}, 4: {t:0, v:0}, 5: {t:0, v:0}, 6: {t:0, v:0} };
     try {
         const cache = CacheService.getScriptCache();
-        let map1 = cache.get('wordLevelMap_1');
-        let map2 = cache.get('wordLevelMap_2');
-        let tals = cache.get('levelTotals');
+        let map1 = cache.get('wordLevelMap_v2_1');
+        let map2 = cache.get('wordLevelMap_v2_2');
+        let tals = cache.get('levelTotals_v2');
         let wordMap = {};
         let totalsObj = null;
 
@@ -1587,25 +1587,29 @@ function getProfileData(username) {
                 const lvl = String(r[2]).replace(/\D/g, '');
                 if (lvl && totalsObj[lvl] !== undefined) {
                     totalsObj[lvl]++;
-                    let w = String(r[0]).trim();
-                    let idxx = w.indexOf('(');
-                    let pure = idxx > -1 ? w.substring(0, idxx).trim() : w;
-                    if (idx < half) obj1[pure] = lvl;
-                    else obj2[pure] = lvl;
+                    const pure = getPureWordBackend(r[0]).toLowerCase();
+                    if (pure) {
+                        if (idx < half) obj1[pure] = lvl;
+                        else obj2[pure] = lvl;
+                    }
                 }
             });
             wordMap = Object.assign({}, obj1, obj2);
-            cache.put('wordLevelMap_1', JSON.stringify(obj1), 21600);
-            cache.put('wordLevelMap_2', JSON.stringify(obj2), 21600);
-            cache.put('levelTotals', JSON.stringify(totalsObj), 21600);
+            cache.put('wordLevelMap_v2_1', JSON.stringify(obj1), 21600);
+            cache.put('wordLevelMap_v2_2', JSON.stringify(obj2), 21600);
+            cache.put('levelTotals_v2', JSON.stringify(totalsObj), 21600);
         }
 
         for (let k in totalsObj) {
             if (levelStats[k]) levelStats[k].t = totalsObj[k];
         }
 
+        const seenNormalized = new Set();
         vocabProgress.forEach(word => {
-            let lvl = wordMap[word];
+            const normalized = getPureWordBackend(word).toLowerCase();
+            if (!normalized || seenNormalized.has(normalized)) return;
+            seenNormalized.add(normalized);
+            let lvl = wordMap[normalized];
             if (lvl && levelStats[lvl]) {
                 levelStats[lvl].v++;
             }

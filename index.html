@@ -1937,6 +1937,27 @@
             chat: { history: [], replyingTo: null, contextMsgId: null, isSyncing: false }
         };
 
+        function syncCurrentLevelStats() {
+            if (AppState.vocab.level > 0 && Array.isArray(AppState.vocab.list) && AppState.vocab.list.length > 0) {
+                if (!AppState.profile.cache) AppState.profile.cache = {};
+                if (!AppState.profile.cache.levelStats) AppState.profile.cache.levelStats = {};
+                const viewedLower = new Set();
+                AppState.vocab.viewed.forEach(w => {
+                    const norm = getPureWord(w).toLowerCase();
+                    if (norm) viewedLower.add(norm);
+                });
+                const total = AppState.vocab.list.length;
+                let viewedCount = 0;
+                AppState.vocab.list.forEach(w => {
+                    const pure = getPureWord(w.word);
+                    if (AppState.vocab.viewed.has(pure) || viewedLower.has(pure.toLowerCase())) {
+                        viewedCount++;
+                    }
+                });
+                AppState.profile.cache.levelStats[AppState.vocab.level] = { t: total, v: viewedCount };
+            }
+        }
+
         function markWordAsViewed(word) {
             if (!word) return;
             if (!AppState.vocab.viewed.has(word)) {
@@ -1953,6 +1974,7 @@
                     }, 3000);
                 }
             }
+            syncCurrentLevelStats();
         }
 
         const QuotaManager = {
@@ -2952,6 +2974,8 @@
                 noTeamArea.style.display = 'block'; dashboardArea.style.display = 'none';
                 if (window.chatPollInterval) { clearInterval(window.chatPollInterval); window.chatPollInterval = null; }
             }
+
+            if (typeof renderVocabLevels === 'function') renderVocabLevels();
 
             if (options.fromCache) return;
 
@@ -4122,7 +4146,7 @@
         function loadVocabFavorites() { AppState.vocab.level = 0; document.getElementById('vocabHomeGrid').style.display = 'none'; const renderFavs = (list) => { if (list.length === 0) { Swal.fire('空空如也', '目前還沒有收藏任何單字喔！', 'info'); backToVocabHome(); } else { AppState.vocab.letterList = list; AppState.vocab.cardIndex = 0; document.getElementById('vocabFlashcardArea').style.display = 'block'; document.getElementById('vbBackToAzBtn').style.display = 'inline-block'; document.getElementById('vbBackToAzBtn').textContent = '返回首頁'; renderSingleVocabCard(); } }; if (AppState.vocab.cache && AppState.vocab.cache.length > 0) { renderFavs(AppState.vocab.cache); } else { document.getElementById('vocabLoading').style.display = 'block'; } if(!navigator.onLine) return document.getElementById('vocabLoading').style.display = 'none'; apiCall('getFavorites', { username: AppState.auth.user }).then(res => { document.getElementById('vocabLoading').style.display = 'none'; if (res.success) { AppState.vocab.favorites.clear(); res.words.forEach(w => AppState.vocab.favorites.add(w.word)); AppState.vocab.cache = res.words; if (document.getElementById('vocabFlashcardArea').style.display === 'none' && !document.getElementById('vocabHomeGrid').style.display.includes('grid')) { renderFavs(res.words); } } }); }
         function backToVocabHome() { renderVocabLevels(); document.getElementById('vocabHomeGrid').style.display = 'grid'; document.getElementById('vocabNavArea').style.display = 'none'; document.getElementById('vocabFlashcardArea').style.display = 'none'; }
         function backToAzGrid() { if (AppState.vocab.level === 0) backToVocabHome(); else { document.getElementById('vocabFlashcardArea').style.display = 'none'; document.getElementById('vocabNavArea').style.display = 'block'; } }
-        function loadVocabLevel(level) { AppState.vocab.level = level; document.getElementById('vocabHomeGrid').style.display = 'none'; document.getElementById('vocabLoading').style.display = 'block'; apiCall('getVocabByLevel', { level }).then(res => { document.getElementById('vocabLoading').style.display = 'none'; if (res.success && res.words.length > 0) { AppState.vocab.list = res.words; renderAzGrid(level); } else { Swal.fire('讀取失敗', '此級別尚無單字', 'error'); backToVocabHome(); } }); }
+        function loadVocabLevel(level) { AppState.vocab.level = level; document.getElementById('vocabHomeGrid').style.display = 'none'; document.getElementById('vocabLoading').style.display = 'block'; apiCall('getVocabByLevel', { level }).then(res => { document.getElementById('vocabLoading').style.display = 'none'; if (res.success && res.words.length > 0) { AppState.vocab.list = res.words; syncCurrentLevelStats(); renderAzGrid(level); } else { Swal.fire('讀取失敗', '此級別尚無單字', 'error'); backToVocabHome(); } }); }
         function renderVocabLevels() {
             const container = document.getElementById('vocabHomeGrid');
             if (!container) return;
@@ -4155,7 +4179,7 @@
                     viewed = AppState.vocab.list.filter(w => w.level === lvl.id && AppState.vocab.viewed.has(getPureWord(w.word))).length;
                 }
                 
-                let progress = total > 0 ? Math.round((viewed / total) * 100) : 0;
+                let progress = total > 0 ? (viewed > 0 ? Math.max(1, Math.round((viewed / total) * 100)) : 0) : 0;
                 const tagColor = lvl.id === 6 ? 'var(--text-main)' : lvl.color;
                 const barColor = lvl.id === 6 ? 'var(--primary-color)' : lvl.color;
                 
