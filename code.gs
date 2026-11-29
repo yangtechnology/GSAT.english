@@ -231,7 +231,7 @@ function doPost(e) {
         const data = request.data || {};
         let result = {};
 
-        const protectedActions = ['saveQuizResult', 'updateUserCredentials', 'bindLine', 'unbindLine', 'updateApiKey', 'toggleFavorite', 'uploadAvatarToDrive', 'aiDictionary', 'aiEssayGrading', 'aiMockExamGrading', 'aiTutor', 'createTeam', 'joinTeam', 'leaveTeam', 'syncChat', 'syncDM', 'sendDM', 'syncVocabProgress', 'createOrder', 'createPost', 'likePost', 'commentPost', 'toggleCommentLike', 'getMyInbox', 'manageTeamAdmin', 'kickTeamMember', 'togglePushPref'];
+        const protectedActions = ['saveQuizResult', 'updateUserCredentials', 'bindEmail', 'bindLine', 'unbindLine', 'updateApiKey', 'toggleFavorite', 'uploadAvatarToDrive', 'aiDictionary', 'aiEssayGrading', 'aiMockExamGrading', 'aiTutor', 'createTeam', 'joinTeam', 'leaveTeam', 'syncChat', 'syncDM', 'sendDM', 'syncVocabProgress', 'createOrder', 'createPost', 'likePost', 'commentPost', 'toggleCommentLike', 'getMyInbox', 'manageTeamAdmin', 'kickTeamMember', 'togglePushPref'];
         if (protectedActions.includes(action)) {
             if (!verifyToken(data.username, data.sessionToken)) { 
                 return output.setContent(JSON.stringify({ success: false, message: '登入驗證失效，請重新登入。' })); 
@@ -258,7 +258,7 @@ function doPost(e) {
             case 'unbindLine': result = unbindLine(data.username); break;
             case 'submitFeedback': result = submitFeedback(data.username, data.message); break; 
             case 'loginUser': result = loginUser(data.username, data.password, data.lineUid); break;
-            case 'getAllQuestions': result = getAllQuestions(data.numQuestions, data.mode, data.quizType, data.customRange, data.rangeStart, data.rangeEnd, data.viewedWords); break;
+            case 'getAllQuestions': result = getAllQuestions(data.numQuestions, data.mode, data.quizType, data.customRange, data.rangeStart, data.rangeEnd, data.viewedWords, data.username); break;
             case 'getReviewQuestions': result = getReviewQuestions(data.username, data.amount, data.category); break;
             case 'saveQuizResult': result = saveQuizResult(data.username, data.quizSubmissionData, data.isReviewMode); break; 
             case 'getIncorrectQuestions': result = getIncorrectQuestions(data.username); break;
@@ -290,17 +290,64 @@ function doPost(e) {
 // ==========================================
 // 綠界真實金流 API
 // ==========================================
+function getGsatDaysRemainingBackend() {
+    const sysInfo = getSystemInfo();
+    const now = getTaipeiNow();
+    let season = sysInfo && sysInfo.season ? parseInt(sysInfo.season, 10) : getCurrentSeason();
+    const parseGsatDate = (rawStr, fallbackSeason) => {
+        if (rawStr) {
+            const parts = String(rawStr).replace(/-/g, '/').split('/');
+            if (parts.length === 3) {
+                const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+                if (!isNaN(d.getTime())) return d;
+            }
+            const parsed = new Date(rawStr);
+            if (!isNaN(parsed.getTime())) return parsed;
+        }
+        return new Date(fallbackSeason === 116 ? 2027 : fallbackSeason + 1911, 0, fallbackSeason === 116 ? 22 : 16);
+    };
+
+    let examDate = parseGsatDate(sysInfo ? sysInfo.gsatDate : null, season);
+    let diffDays = Math.floor((examDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+
+    if (diffDays < 0) {
+        const nextSeason = season + 1;
+        let nextDateStr = null;
+        const configSheet = ss.getSheetByName(SYSTEM_CONFIG_SHEET_NAME);
+        if (configSheet) {
+            const rows = configSheet.getDataRange().getValues();
+            for (let i = 1; i < rows.length; i++) {
+                if (parseInt(rows[i][0], 10) === nextSeason) {
+                    const rawDate = rows[i][1];
+                    if (rawDate instanceof Date) {
+                        const m = rawDate.getMonth() + 1;
+                        const day = rawDate.getDate();
+                        nextDateStr = rawDate.getFullYear() + '/' + (m < 10 ? '0' + m : m) + '/' + (day < 10 ? '0' + day : day);
+                    } else if (rawDate) {
+                        nextDateStr = rawDate.toString();
+                    }
+                    break;
+                }
+            }
+        }
+        examDate = parseGsatDate(nextDateStr, nextSeason);
+        diffDays = Math.floor((examDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    }
+    return Math.max(1, diffDays);
+}
+
 function createOrder(username, plan, cycle, promoCode) {
     let targetNameTW = '';
     let targetPrice = 0;
+    const isShortGsatSprint = (cycle === 'gsat') ? (getGsatDaysRemainingBackend() <= 75) : false;
     
     if (plan === 'Pro') {
         if (cycle === 'year' || cycle === 'yearly') { targetNameTW = 'Pro 專業版 (年繳)'; targetPrice = 1650; }
-        else if (cycle === 'gsat') { targetNameTW = 'Pro 專業版 (學測衝刺)'; targetPrice = 499; }
+        else if (cycle === 'gsat') { targetNameTW = 'Pro 專業版 (學測衝刺)'; targetPrice = isShortGsatSprint ? 249 : 499; }
         else { targetNameTW = 'Pro 專業版 (月繳)'; targetPrice = 150; }
     } else { 
         if (cycle === 'year' || cycle === 'yearly') { targetNameTW = 'Ultra 旗艦版 (年繳)'; targetPrice = 2990; }
-        else if (cycle === 'gsat') { targetNameTW = 'Ultra 旗艦版 (學測衝刺)'; targetPrice = 990; }
+        else if (cycle === 'gsat') { targetNameTW = 'Ultra 旗艦版 (學測衝刺)'; targetPrice = isShortGsatSprint ? 499 : 990; }
         else { targetNameTW = 'Ultra 旗艦版 (月繳)'; targetPrice = 299; }
     }
     
@@ -821,13 +868,46 @@ function syncChat(username, teamName, type, payload) {
     } finally { lock.releaseLock(); }
 }
 
-// 🚀 自訂範圍測驗更新
-function getAllQuestions(numQuestions, mode, quizTypeStr, customRange, rangeStart, rangeEnd, viewedWords) { 
+// 🚀 自訂範圍測驗更新（含後端配額與方案權限驗證）
+function getAllQuestions(numQuestions, mode, quizTypeStr, customRange, rangeStart, rangeEnd, viewedWords, username) { 
+    customRange = customRange || 'all';
+    const qTypeNormalized = String(quizTypeStr || '1');
+    const reqCount = parseInt(numQuestions, 10) || 10;
+
+    if (username && username !== 'Guest' && username !== '訪客') {
+        const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME);
+        const uRow = findUserRow(USER_SUMMARY_SHEET_NAME, username);
+        if (uRow !== -1 && summarySheet) {
+            const uData = summarySheet.getRange(uRow, 1, 1, 21).getValues()[0];
+            let plan = uData[18] || 'Basic';
+            const expiryDate = uData[20];
+            if (plan !== 'Basic' && expiryDate) {
+                let toleranceDate = new Date(expiryDate);
+                toleranceDate.setDate(toleranceDate.getDate() + 1);
+                if (new Date() > toleranceDate) {
+                    plan = 'Basic';
+                }
+            }
+
+            if (plan === 'Basic') {
+                if (qTypeNormalized === '3' || customRange !== 'all') {
+                    return { success: false, error: '此為 PRO 專屬功能，升級方案即可解鎖。' };
+                }
+                let actLog = {};
+                try { actLog = JSON.parse(uData[15] || '{}'); } catch(e) {}
+                const todayQKey = '_q_' + getTaipeiDateString();
+                const todayAnswered = parseInt(actLog[todayQKey], 10) || 0;
+                if (todayAnswered + reqCount > 50) {
+                    return { success: false, error: '今日基本版測驗額度已達 50 題上限，升級 PRO 即可無限刷題。' };
+                }
+            }
+        }
+    }
+
     const allWordsData = getCleanWordsData(); 
     if (allWordsData.length < 5) return { error: "資料庫單字不足", totalQuestions: 0 }; 
     
     let pool = [];
-    customRange = customRange || 'all';
     
     allWordsData.forEach(row => {
         let lvl = row[2] ? row[2].toString() : "1";
@@ -847,11 +927,11 @@ function getAllQuestions(numQuestions, mode, quizTypeStr, customRange, rangeStar
         pool.push(row);
     });
 
-    let finalCount = (customRange === 'today') ? Math.min(numQuestions, pool.length) : numQuestions;
+    let finalCount = (customRange === 'today') ? Math.min(reqCount, pool.length) : reqCount;
     if (pool.length === 0) return { error: "沒有符合範圍的單字", totalQuestions: 0 };
     
     let finalQuizWords = getRandomElements(pool, finalCount); 
-    return buildQuizResponse(finalQuizWords, allWordsData, quizTypeStr); 
+    return buildQuizResponse(finalQuizWords, allWordsData, qTypeNormalized); 
 }
 
 function getReviewQuestions(username, amount, category) { 
@@ -937,28 +1017,37 @@ function buildQuizResponse(finalQuizWords, allWordsData, quizTypeStr) {
     return { success: true, questions: getRandomElements(questions, questions.length), totalQuestions: questions.length }; 
 }
 
-// 🚀 計算打卡天數
+function isStreakDayCompleted(activityLog, dateStr) {
+    if (!activityLog) return false;
+    const qKey = '_q_' + dateStr;
+    if (activityLog[qKey] !== undefined) {
+        return (parseInt(activityLog[qKey], 10) || 0) >= 10;
+    }
+    return (parseInt(activityLog[dateStr], 10) || 0) > 0;
+}
+
+// 🚀 計算打卡天數（每日完成 10 題以上，含錯題複習；無 _q_ 舊資料維持相容）
 function getStreak(activityLog) {
     let checkInDays = 0;
     let d = getTaipeiNow();
     let todayStr = Utilities.formatDate(d, "Asia/Taipei", "yyyy-MM-dd");
     
-    if (activityLog[todayStr]) {
+    if (isStreakDayCompleted(activityLog, todayStr)) {
         checkInDays++;
         d.setDate(d.getDate() - 1);
         while (true) {
             let dateStr = Utilities.formatDate(d, "Asia/Taipei", "yyyy-MM-dd");
-            if (activityLog[dateStr]) { checkInDays++; d.setDate(d.getDate() - 1); } else break;
+            if (isStreakDayCompleted(activityLog, dateStr)) { checkInDays++; d.setDate(d.getDate() - 1); } else break;
         }
     } else {
         d.setDate(d.getDate() - 1);
         let dateStr = Utilities.formatDate(d, "Asia/Taipei", "yyyy-MM-dd");
-        if (activityLog[dateStr]) {
+        if (isStreakDayCompleted(activityLog, dateStr)) {
             checkInDays++;
             d.setDate(d.getDate() - 1);
             while (true) {
                 let ds = Utilities.formatDate(d, "Asia/Taipei", "yyyy-MM-dd");
-                if (activityLog[ds]) { checkInDays++; d.setDate(d.getDate() - 1); } else break;
+                if (isStreakDayCompleted(activityLog, ds)) { checkInDays++; d.setDate(d.getDate() - 1); } else break;
             }
         }
     }
@@ -1020,16 +1109,36 @@ function saveQuizResult(username, quizSubmissionData, isReviewMode) {
         let activityLog = {}; 
         try { activityLog = JSON.parse(activityLogStr || '{}'); } catch(e) {}
         let todayStr = getTaipeiDateString(); 
-        let isFirstQuizToday = !activityLog[todayStr];
-        
+        let wasCompletedToday = isStreakDayCompleted(activityLog, todayStr);
+        let todayQKey = '_q_' + todayStr;
+
         if (addXP > 0) { activityLog[todayStr] = (activityLog[todayStr] || 0) + addXP; }
+        if (addAns > 0) {
+            activityLog[todayQKey] = (parseInt(activityLog[todayQKey], 10) || 0) + addAns;
+        }
+
+        // 記錄真實各題型作答數與答對數
+        if (!activityLog._modeStats || typeof activityLog._modeStats !== 'object') {
+            activityLog._modeStats = {};
+        }
+        const trackedModes = ['en2ch', 'ch2en', 'listen', 'spell'];
+        quizSubmissionData.forEach(q => {
+            const qt = q && q.qType ? String(q.qType) : '';
+            if (trackedModes.indexOf(qt) !== -1) {
+                if (!activityLog._modeStats[qt]) activityLog._modeStats[qt] = { a: 0, c: 0 };
+                activityLog._modeStats[qt].a = (parseInt(activityLog._modeStats[qt].a, 10) || 0) + 1;
+                if (q.isCorrect) {
+                    activityLog._modeStats[qt].c = (parseInt(activityLog._modeStats[qt].c, 10) || 0) + 1;
+                }
+            }
+        });
 
         let newAns = (parseInt(totalAns) || 0) + addAns; 
         let newCorr = (parseInt(totalCorr) || 0) + addCorr; 
         let newXP = (parseInt(currentXP) || 0) + addXP;
 
-        // --- 連續打卡方案獎勵（若已是 Ultra 方案則保留原方案並僅展延到期日） ---
-        if (isFirstQuizToday && addXP > 0) {
+        // --- 連續打卡方案獎勵（當日首次達 10 題門檻觸發；若已是 Ultra 方案則保留原方案並僅展延到期日） ---
+        if (!wasCompletedToday && isStreakDayCompleted(activityLog, todayStr)) {
             let currentStreak = getStreak(activityLog); 
             if (currentStreak === 7 || currentStreak % 25 === 0) {
                  let nowDate = new Date();
@@ -1638,7 +1747,21 @@ function getProfileData(username) {
         }
     }
 
-    return { success: true, totalAnswered: data[1], totalCorrect: data[2], correctRate: data[1] === 0 ? '0%' : (data[2] / data[1] * 100).toFixed(2) + '%', avatar: data[4], hasApiKey: !!data[7], tutorUsed: data[8] || 0, essayUsed: data[9] || 0, totalXP: data[11] || 0, targetYear: data[12], needsGradeUpdate: isMissingYear, badges: data[13] || '', avatarFrame: data[14] || '', activityLog: data[15] || '{}', teamName: teamName, teamCode: teamCode, vocabProgress: vocabProgress, levelStats: levelStats, checkInDays: checkInDays, isLineBound: isLineBound, pushPref: pushPref, plan: plan, cycle: cycle, expiryDate: expiryDate, justExpired: justExpired };
+    // 真實各題型統計與今日作答數
+    const rawModeStats = (activityLog && activityLog._modeStats && typeof activityLog._modeStats === 'object') ? activityLog._modeStats : {};
+    const modeStats = {
+        en2ch: { a: parseInt(rawModeStats.en2ch && rawModeStats.en2ch.a, 10) || 0, c: parseInt(rawModeStats.en2ch && rawModeStats.en2ch.c, 10) || 0 },
+        ch2en: { a: parseInt(rawModeStats.ch2en && rawModeStats.ch2en.a, 10) || 0, c: parseInt(rawModeStats.ch2en && rawModeStats.ch2en.c, 10) || 0 },
+        listen: { a: parseInt(rawModeStats.listen && rawModeStats.listen.a, 10) || 0, c: parseInt(rawModeStats.listen && rawModeStats.listen.c, 10) || 0 },
+        spell: { a: parseInt(rawModeStats.spell && rawModeStats.spell.a, 10) || 0, c: parseInt(rawModeStats.spell && rawModeStats.spell.c, 10) || 0 }
+    };
+    const todayAnswered = parseInt(activityLog['_q_' + getTaipeiDateString()], 10) || 0;
+    const lastApiDateStr = data[10] ? new Date(data[10]).toDateString() : '';
+    const isApiDateToday = (lastApiDateStr === new Date().toDateString());
+    const todayTutorUsed = isApiDateToday ? (parseInt(data[8], 10) || 0) : 0;
+    const todayEssayUsed = isApiDateToday ? (parseInt(data[9], 10) || 0) : 0;
+
+    return { success: true, totalAnswered: data[1], totalCorrect: data[2], correctRate: data[1] === 0 ? '0%' : (data[2] / data[1] * 100).toFixed(2) + '%', avatar: data[4], hasApiKey: !!data[7], tutorUsed: todayTutorUsed, essayUsed: todayEssayUsed, todayAnswered: todayAnswered, modeStats: modeStats, totalXP: data[11] || 0, targetYear: data[12], needsGradeUpdate: isMissingYear, badges: data[13] || '', avatarFrame: data[14] || '', activityLog: data[15] || '{}', teamName: teamName, teamCode: teamCode, vocabProgress: vocabProgress, levelStats: levelStats, checkInDays: checkInDays, isLineBound: isLineBound, pushPref: pushPref, plan: plan, cycle: cycle, expiryDate: expiryDate, justExpired: justExpired };
 }
 
 function togglePushPref(username, isEnabled) {
