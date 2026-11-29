@@ -177,7 +177,11 @@ function generateEcpayCheckMacValue(paramsObj, hashKey, hashIV) {
 
 function doPost(e) {
     try {
-        initializeSheets();
+        const initCache = CacheService.getScriptCache();
+        if (!initCache.get('sheets_initialized_v1')) {
+            initializeSheets();
+            initCache.put('sheets_initialized_v1', '1', 21600);
+        }
 
         // 攔截綠界 ECPay 伺服器付款結果通知 (Form URL-Encoded 格式)
         if (e && e.parameter && e.parameter.MerchantID && e.parameter.RtnCode !== undefined) {

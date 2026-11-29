@@ -55,7 +55,7 @@
             --border-color: #e2e8f0; --danger-color: #ef4444;
             --radius-md: 12px;
             --radius-lg: 16px;
-            --nav-bg: rgba(255, 255, 255, 0.92);
+            --nav-bg: rgba(255, 255, 255, 0.96);
         }
 
         body.dark-mode {
@@ -64,7 +64,7 @@
             --card-bg: #1e293b;
             --text-main: #f1f5f9; --text-muted: #94a3b8;
             --border-color: #334155;
-            --nav-bg: rgba(15, 23, 42, 0.92);
+            --nav-bg: rgba(15, 23, 42, 0.96);
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -84,17 +84,17 @@
 
         #offlineBanner { display: none; background-color: var(--danger-color); color: white; text-align: center; padding: 8px; font-weight: bold; position: sticky; top: 0; z-index: 10000; box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
 
-        .navbar { padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: var(--nav-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--border-color); z-index: 100; transition: 0.3s;}
+        .navbar { padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: var(--nav-bg); border-bottom: 1px solid var(--border-color); z-index: 100; transition: background-color 0.2s, border-color 0.2s;}
         .nav-brand { font-size: 1.5em; font-weight: 800; color: var(--primary-color); letter-spacing: -0.5px; flex-shrink: 0; }
         
-        .season-nav-container { display: flex; align-items: center; gap: 15px; justify-content: center; flex: 1; margin: 0 20px; transition: 0.3s; }
-        .season-nav-banner { background: linear-gradient(135deg, #f59e0b, #ef4444); color: white; padding: 6px 20px; border-radius: 50px; font-weight: 800; font-size: 1.05em; box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3); white-space: nowrap; margin: 0; transition: 0.3s; font-variant-numeric: tabular-nums; }
-        .gsat-countdown-pill { font-weight: 800; color: var(--text-muted); background: var(--bg-color); border: 1px solid var(--border-color); padding: 6px 15px; border-radius: 50px; font-size: 0.95em; white-space: nowrap; transition: 0.3s; font-variant-numeric: tabular-nums; }
+        .season-nav-container { display: flex; align-items: center; gap: 15px; justify-content: center; flex: 1; margin: 0 20px; transition: opacity 0.2s; }
+        .season-nav-banner { background: linear-gradient(135deg, #f59e0b, #ef4444); color: white; padding: 6px 20px; border-radius: 50px; font-weight: 800; font-size: 1.05em; box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3); white-space: nowrap; margin: 0; transition: transform 0.2s, opacity 0.2s; font-variant-numeric: tabular-nums; }
+        .gsat-countdown-pill { font-weight: 800; color: var(--text-muted); background: var(--bg-color); border: 1px solid var(--border-color); padding: 6px 15px; border-radius: 50px; font-size: 0.95em; white-space: nowrap; transition: background-color 0.2s, border-color 0.2s; font-variant-numeric: tabular-nums; }
 
         .nav-right-group { display: flex; align-items: center; gap: 15px; flex-shrink: 0; }
         .nav-quick-info { display: flex; align-items: center; gap: 15px; background: var(--bg-color); padding: 8px 22px; border-radius: 50px; border: 1px solid var(--border-color); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); }
-        .quick-item { font-weight: 800; font-size: 1.1em; color: var(--text-main); letter-spacing: -0.3px; transition: 0.3s; display: inline-block; white-space: nowrap; font-variant-numeric: tabular-nums; }
-        .quick-btn { background: none; border: none; font-size: 1.7em; cursor: pointer; transition: 0.2s; display: flex; align-items: center; padding: 0;}
+        .quick-item { font-weight: 800; font-size: 1.1em; color: var(--text-main); letter-spacing: -0.3px; transition: opacity 0.2s, transform 0.2s; display: inline-block; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .quick-btn { background: none; border: none; font-size: 1.7em; cursor: pointer; transition: transform 0.2s, opacity 0.2s; display: flex; align-items: center; padding: 0;}
         .quick-btn:hover { transform: scale(1.1); }
         
         .hamburger-btn { display: block; background: none; border: none; font-size: 1.8em; color: var(--text-main); cursor: pointer; padding: 0 5px; }
@@ -108,10 +108,10 @@
         .nav-info { display: flex; align-items: center; gap: 8px; }
         .close-menu-btn { background: none; border: none; font-size: 1.5em; color: var(--text-muted); cursor: pointer; padding: 5px; transition: color 0.2s; }
         .close-menu-btn:hover { color: var(--danger-color); }
-        .nav-btn { background: none; border: none; color: var(--text-muted); font-weight: 600; cursor: pointer; transition: all 0.2s; white-space: nowrap; padding: 16px 20px; text-align: left; border-radius: 0; font-size: 1.05em; border-bottom: 1px solid var(--border-color); flex-shrink: 0; }
+        .nav-btn { background: none; border: none; color: var(--text-muted); font-weight: 600; cursor: pointer; transition: background-color 0.2s, border-color 0.2s, transform 0.2s, opacity 0.2s; white-space: nowrap; padding: 16px 20px; text-align: left; border-radius: 0; font-size: 1.05em; border-bottom: 1px solid var(--border-color); flex-shrink: 0; }
         .nav-btn:hover { background-color: var(--border-color); color: var(--primary-color); padding-left: 25px;}
 
-        details.nav-group summary { padding: 16px 20px; font-weight: 800; color: var(--primary-color); cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); background: var(--bg-color); font-size: 1.15em; letter-spacing: 1px; transition: 0.2s; user-select: none;}
+        details.nav-group summary { padding: 16px 20px; font-weight: 800; color: var(--primary-color); cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); background: var(--bg-color); font-size: 1.15em; letter-spacing: 1px; transition: background-color 0.2s, opacity 0.2s; user-select: none;}
         details.nav-group summary:hover { color: var(--primary-hover); background: rgba(0,0,0,0.02); }
         details.nav-group { flex-shrink: 0; }
         details.nav-group summary::after { content: '▼'; font-size: 0.8em; transition: transform 0.2s; }
@@ -140,7 +140,7 @@
         input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary-color); box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.14); }
         textarea { resize: vertical; min-height: 120px; }
 
-        .btn { padding: 14px 24px; border: none; border-radius: var(--radius-md); font-size: 1.05em; font-weight: 600; cursor: pointer; transition: 0.1s; width: 100%; margin-bottom: 12px; display: flex; justify-content: center; align-items: center; gap: 8px; }
+        .btn { padding: 14px 24px; border: none; border-radius: var(--radius-md); font-size: 1.05em; font-weight: 600; cursor: pointer; transition: transform 0.1s, opacity 0.15s, background-color 0.15s, border-color 0.15s; width: 100%; margin-bottom: 12px; display: flex; justify-content: center; align-items: center; gap: 8px; }
         .btn:active:not(:disabled) { transform: scale(0.98); }
         .btn:disabled { opacity: 0.6; cursor: not-allowed; }
         .btn-primary { background-color: var(--primary-color); color: white; }
@@ -153,12 +153,12 @@
         .loading-box { text-align: center; padding: 40px; color: var(--text-muted); font-weight: 600; }
 
         .quiz-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid var(--border-color); }
-        .question-card { position: relative; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; padding: 40px 20px; margin-bottom: 30px; font-size: 2.2em; font-weight: 800; color: var(--primary-color); word-break: break-word; text-align: center; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); transition: 0.3s;}
-        .speak-btn { position: absolute; top: 15px; right: 15px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 50%; width: 45px; height: 45px; font-size: 1.3em; cursor: pointer; transition: 0.2s; display: flex; justify-content: center; align-items: center; z-index: 10; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);}
+        .question-card { position: relative; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; padding: 40px 20px; margin-bottom: 30px; font-size: 2.2em; font-weight: 800; color: var(--primary-color); word-break: break-word; text-align: center; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); transition: background-color 0.2s, border-color 0.2s;}
+        .speak-btn { position: absolute; top: 15px; right: 15px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 50%; width: 45px; height: 45px; font-size: 1.3em; cursor: pointer; transition: transform 0.2s, border-color 0.2s, background-color 0.2s; display: flex; justify-content: center; align-items: center; z-index: 10; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);}
         .speak-btn:hover { transform: scale(1.1); color: var(--primary-color); border-color: var(--primary-color); }
-        .audio-only-btn { font-size: 3em; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 50%; margin-bottom: 10px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); transition: 0.2s; }
+        .audio-only-btn { font-size: 3em; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 50%; margin-bottom: 10px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); transition: transform 0.2s, border-color 0.2s; }
         .audio-only-btn:hover { transform: scale(1.05); border-color: var(--primary-color); }
-        .option-btn { display: block; width: 100%; padding: 16px; margin-bottom: 12px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: var(--radius-md); text-align: left; font-size: 1.1em; font-weight: 600; color: var(--text-main); cursor: pointer; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); transition: 0.2s; line-height: 1.4; }
+        .option-btn { display: block; width: 100%; padding: 16px; margin-bottom: 12px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: var(--radius-md); text-align: left; font-size: 1.1em; font-weight: 600; color: var(--text-main); cursor: pointer; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); transition: background-color 0.2s, border-color 0.2s, transform 0.2s; line-height: 1.4; }
         .option-btn:hover { border-color: var(--primary-color); box-shadow: 0 4px 12px rgba(0, 102, 255, 0.1); }
         .option-btn.selected { background-color: var(--primary-color); border-color: var(--primary-color); color: white; }
         .spell-input-area { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; margin-bottom: 30px; cursor: text; padding: 20px;}
@@ -175,7 +175,7 @@
         .exam-topic-right { flex: 1; padding-left: 5px; }
         .exam-q-block { margin-bottom: 25px; padding-bottom: 20px; border-bottom: 1px dashed var(--border-color); }
         .exam-q-title { font-weight: 700; font-size: 1.15em; color: var(--text-main); margin-bottom: 15px; line-height: 1.6; }
-        .exam-radio-label { display: flex; align-items: flex-start; gap: 10px; padding: 12px 15px; border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 10px; cursor: pointer; transition: 0.2s; font-size: 1.05em; line-height: 1.4;}
+        .exam-radio-label { display: flex; align-items: flex-start; gap: 10px; padding: 12px 15px; border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 10px; cursor: pointer; transition: background-color 0.2s, border-color 0.2s; font-size: 1.05em; line-height: 1.4;}
         .exam-radio-label:hover { background: var(--bg-color); border-color: var(--primary-color); }
         .exam-radio-label input[type="radio"] { margin-top: 4px; transform: scale(1.2); }
         .exam-radio-label input[type="radio"]:checked + span { font-weight: 800; color: var(--primary-color); }
@@ -189,7 +189,7 @@
         .fc-word { font-size: 2.2em; font-weight: 800; margin-bottom: 10px; word-break: break-word; line-height: 1.3; color: var(--primary-color);}
         .fc-hint { font-size: 0.9em; opacity: 0.6; position: absolute; bottom: 20px; }
         .fc-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-        .fc-nav-btn { background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 50%; width: 50px; height: 50px; font-size: 1.2em; font-weight: bold; cursor: pointer; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); transition: 0.2s;}
+        .fc-nav-btn { background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 50%; width: 50px; height: 50px; font-size: 1.2em; font-weight: bold; cursor: pointer; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); transition: transform 0.2s, border-color 0.2s, background-color 0.2s;}
 
         .slide-left { animation: slideLeftAnim 0.3s forwards ease-out; }
         .slide-right { animation: slideRightAnim 0.3s forwards ease-out; }
@@ -198,17 +198,17 @@
 
         .review-list-item { background: var(--card-bg); border: 1px solid var(--border-color); padding: 15px; border-radius: var(--radius-md); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 15px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); transition: border-color 0.2s; }
         .review-list-item:hover { border-color: var(--primary-color); }
-        .list-speak-btn { background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 50%; width: 45px; height: 45px; font-size: 1.3em; cursor: pointer; flex-shrink: 0; color: var(--primary-color); transition: 0.2s; display: flex; justify-content: center; align-items: center;}
+        .list-speak-btn { background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 50%; width: 45px; height: 45px; font-size: 1.3em; cursor: pointer; flex-shrink: 0; color: var(--primary-color); transition: transform 0.2s, background-color 0.2s; display: flex; justify-content: center; align-items: center;}
         .list-speak-btn:hover { background: #e2e8f0; transform: scale(1.1); }
 
         .vocab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 15px; margin-bottom: 30px; }
-        .vocab-cat-btn { background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-color); padding: 20px 10px; border-radius: var(--radius-md); text-align: center; font-weight: 700; cursor: pointer; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); transition: 0.2s; display: flex; flex-direction: column; align-items: center; gap: 8px;}
+        .vocab-cat-btn { background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-color); padding: 20px 10px; border-radius: var(--radius-md); text-align: center; font-weight: 700; cursor: pointer; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); transition: transform 0.2s, border-color 0.2s, background-color 0.2s; display: flex; flex-direction: column; align-items: center; gap: 8px;}
         .vocab-cat-btn:hover, .vocab-cat-btn.active { border-color: var(--primary-color); color: var(--primary-color); transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0, 102, 255, 0.1); }
         .vocab-cat-btn.disabled { opacity: 0.5; cursor: not-allowed; border-color: var(--border-color); }
         .vocab-cat-btn.disabled:hover { transform: none; color: var(--text-main); }
         
         .az-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(45px, 1fr)); gap: 8px; margin-bottom: 20px; }
-        .az-btn { background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 8px; font-weight: bold; padding: 10px 0; cursor: pointer; transition: 0.2s; text-align: center;}
+        .az-btn { background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 8px; font-weight: bold; padding: 10px 0; cursor: pointer; transition: border-color 0.2s, background-color 0.2s; text-align: center;}
         .az-btn:hover { border-color: var(--primary-color); color: var(--primary-color); }
         .az-btn.disabled { opacity: 0.2; cursor: not-allowed; }
 
@@ -223,7 +223,7 @@
         .avatar-preview { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; background: var(--bg-color); display: flex; justify-content: center; align-items: center; font-size: 3em; border: 1px solid var(--border-color); margin: 0 auto 15px auto;}
         .quota-box { display: flex; justify-content: space-between; background: var(--bg-color); padding: 15px; border-radius: 8px; margin-bottom: 10px; border: 1px solid var(--border-color);}
 
-        .theme-toggle-float { position: fixed; bottom: 30px; right: 30px; width: 55px; height: 55px; border-radius: 50%; background: var(--primary-color); color: white; font-size: 1.5em; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 9999; display: flex; justify-content: center; align-items: center; transition: 0.3s; }
+        .theme-toggle-float { position: fixed; bottom: 30px; right: 30px; width: 55px; height: 55px; border-radius: 50%; background: var(--primary-color); color: white; font-size: 1.5em; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 9999; display: flex; justify-content: center; align-items: center; transition: transform 0.2s, background-color 0.2s; }
         .theme-toggle-float:hover { transform: scale(1.1); background: var(--primary-hover); }
 
         .flex-row { display: flex; gap: 15px; }
@@ -240,7 +240,7 @@
         .heatmap-wrapper { margin-top: 25px; text-align: left; border-top: 1px solid var(--border-color); padding-top: 15px; }
         .heatmap-scroll { overflow-x: auto; padding-bottom: 10px; }
         .heatmap-grid { display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column; gap: 4px; width: max-content; }
-        .heatmap-cell { width: 14px; height: 14px; border-radius: 3px; background-color: var(--border-color); transition: 0.2s; }
+        .heatmap-cell { width: 14px; height: 14px; border-radius: 3px; background-color: var(--border-color); transition: transform 0.2s, background-color 0.2s; }
         .heatmap-cell:hover { transform: scale(1.2); }
         .heatmap-cell[data-level="1"] { background-color: rgba(16, 185, 129, 0.3); }
         .heatmap-cell[data-level="2"] { background-color: rgba(16, 185, 129, 0.6); }
@@ -255,7 +255,7 @@
             border: 1px solid rgba(0,0,0,0.05); 
             border-radius: 28px; 
             box-shadow: 0 20px 40px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05); 
-            overflow: hidden; position: relative; transition: 0.3s;
+            overflow: hidden; position: relative; transition: background-color 0.2s, border-color 0.2s;
         }
         body.dark-mode .chat-container {
             border: 1px solid rgba(255,255,255,0.05);
@@ -319,7 +319,7 @@
         .chat-row.me .reactions-wrap { right: 5px; flex-direction: row-reverse; }
         .chat-row.other .reactions-wrap { left: 5px; }
         
-        .reaction-pill { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 20px; padding: 2px 6px; font-size: 0.85em; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.1); cursor: pointer; color: var(--text-main); min-width: 28px; height: 26px; transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);}
+        .reaction-pill { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 20px; padding: 2px 6px; font-size: 0.85em; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.1); cursor: pointer; color: var(--text-main); min-width: 28px; height: 26px; transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s, border-color 0.2s;}
         .reaction-pill span { margin-left: 4px; font-size: 0.9em; font-weight: bold; }
         .reaction-pill:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 4px 10px rgba(0,0,0,0.15); }
         .reaction-pill.active { background: var(--primary-color); border-color: var(--primary-color); color: white; }
@@ -340,10 +340,10 @@
         .chat-input-area { display: flex; padding: 18px 24px; background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid rgba(0,0,0,0.05); align-items: center; position: relative; z-index: 10; flex-shrink: 0;}
         body.dark-mode .chat-input-area { background: rgba(15, 23, 42, 0.85); border-top-color: rgba(255,255,255,0.05); }
         
-        .chat-input { flex: 1; padding: 15px 24px; border: 1px solid var(--border-color); border-radius: 30px; font-size: 1.05em; outline: none; background: var(--bg-color); color: var(--text-main); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); margin:0; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);}
+        .chat-input { flex: 1; padding: 15px 24px; border: 1px solid var(--border-color); border-radius: 30px; font-size: 1.05em; outline: none; background: var(--bg-color); color: var(--text-main); transition: border-color 0.2s, background-color 0.2s; margin:0; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);}
         .chat-input:focus { border-color: var(--primary-color); background: var(--card-bg); box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15), inset 0 2px 4px rgba(0,0,0,0.01);}
         
-        .chat-send-btn { background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; border: none; border-radius: 50%; width: 50px; height: 50px; margin-left: 18px; cursor: pointer; display: flex; justify-content: center; align-items: center; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); font-size: 1.3em; padding:0; box-shadow: 0 8px 20px rgba(59, 130, 246, 0.4);}
+        .chat-send-btn { background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; border: none; border-radius: 50%; width: 50px; height: 50px; margin-left: 18px; cursor: pointer; display: flex; justify-content: center; align-items: center; transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s; font-size: 1.3em; padding:0; box-shadow: 0 8px 20px rgba(59, 130, 246, 0.4);}
         .chat-send-btn:hover { transform: translateY(-3px) scale(1.05); box-shadow: 0 12px 25px rgba(59, 130, 246, 0.5); }
         .chat-send-btn:active { transform: translateY(0) scale(0.95); box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3); }
 
@@ -362,7 +362,7 @@
         .context-menu-time { padding: 6px 16px 8px 16px; font-size: 0.75em; font-weight: 600; color: var(--text-muted); border-bottom: 1px solid rgba(0,0,0,0.05); margin-bottom: 4px; text-align: center; letter-spacing: 0.5px;}
         body.dark-mode .context-menu-time { border-bottom-color: rgba(255,255,255,0.05); }
         
-        .context-menu-item { padding: 12px 20px; font-size: 0.95em; font-weight: 700; color: var(--text-main); cursor: pointer; display: flex; align-items: center; gap: 12px; transition: 0.2s; }
+        .context-menu-item { padding: 12px 20px; font-size: 0.95em; font-weight: 700; color: var(--text-main); cursor: pointer; display: flex; align-items: center; gap: 12px; transition: background-color 0.2s, opacity 0.2s; }
         .context-menu-item:hover { background: rgba(0,0,0,0.05); color: var(--primary-color);}
         body.dark-mode .context-menu-item:hover { background: rgba(255,255,255,0.05); }
         .context-menu-item.danger { color: var(--danger-color); }
@@ -424,13 +424,12 @@
             margin-right: 10px;
             cursor: pointer;
             box-shadow: 0 4px 15px rgba(245, 158, 11, 0.2);
-            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275), background-color 0.2s, border-color 0.2s;
             display: flex;
             align-items: center;
             gap: 6px;
             overflow: hidden;
             text-decoration: none;
-            animation: vipPulse 2s infinite;
         }
         .premium-vip-btn:hover {
             transform: scale(1.08) translateY(-1px);
@@ -451,10 +450,11 @@
         .premium-vip-btn::after {
             content: '';
             position: absolute;
-            top: 0; left: -150%;
+            top: 0; left: 0;
             width: 100%; height: 100%;
             background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent);
-            transform: skewX(-25deg);
+            transform: translateX(-150%) skewX(-25deg);
+            will-change: transform;
             animation: vipShine 3s infinite;
         }
         body.dark-mode .premium-vip-btn::after {
@@ -474,22 +474,18 @@
         .premium-vip-sidebar::after {
             content: '';
             position: absolute;
-            top: 0; left: -150%;
+            top: 0; left: 0;
             width: 100%; height: 100%;
             background: linear-gradient(90deg, transparent, rgba(245, 158, 11, 0.2), transparent);
-            transform: skewX(-25deg);
+            transform: translateX(-150%) skewX(-25deg);
+            will-change: transform;
             animation: vipShine 3s infinite;
         }
 
-        @keyframes vipPulse {
-            0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.25); }
-            70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
-        }
         @keyframes vipShine {
-            0% { left: -150%; }
-            20% { left: 150%; }
-            100% { left: 150%; }
+            0% { transform: translateX(-150%) skewX(-25deg); }
+            20% { transform: translateX(150%) skewX(-25deg); }
+            100% { transform: translateX(150%) skewX(-25deg); }
         }
         @keyframes ultraGlow {
             0% { box-shadow: 0 0 0 2px #fffbeb, 0 0 0 4px #fbbf24, 0 0 8px 4px #fbbf24; }
@@ -642,7 +638,7 @@
         .mode-card {
             position: relative; text-align: left; background: var(--card-bg);
             border: 1.5px solid var(--border-color); border-radius: 14px; padding: 15px 14px;
-            cursor: pointer; transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+            cursor: pointer; transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, background-color 0.2s, opacity 0.2s;
             display: flex; flex-direction: column; gap: 8px;
             box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
         }
@@ -677,7 +673,7 @@
         .range-seg-btn {
             border: none; background: transparent; color: var(--text-muted); font-weight: 700;
             font-size: 0.9em; padding: 9px 8px; border-radius: 9px; cursor: pointer;
-            transition: all 0.18s ease; font-family: inherit;
+            transition: background-color 0.18s ease, opacity 0.18s ease; font-family: inherit;
         }
         .range-seg-btn:hover { color: var(--text-main); }
         .range-seg-btn.active {
@@ -690,7 +686,7 @@
         .count-chip {
             border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-main);
             font-weight: 700; font-size: 0.9em; padding: 8px 13px; border-radius: 99px; cursor: pointer;
-            transition: all 0.16s ease; font-variant-numeric: tabular-nums; font-family: inherit;
+            transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease; font-variant-numeric: tabular-nums; font-family: inherit;
         }
         .count-chip:hover { border-color: var(--primary-color); color: var(--primary-color); }
         .count-chip.active {
@@ -702,7 +698,7 @@
         .level-pill {
             border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-main);
             font-weight: 700; font-size: 0.88em; padding: 8px 14px; border-radius: 10px; cursor: pointer;
-            transition: all 0.16s ease; font-family: inherit; display: inline-flex; align-items: center; gap: 6px;
+            transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease; font-family: inherit; display: inline-flex; align-items: center; gap: 6px;
         }
         .level-pill:hover { border-color: var(--primary-color); color: var(--primary-color); }
         .level-pill.active {
@@ -2371,6 +2367,7 @@
             if (viewId !== 'pricingView') previousView = viewId;
             document.querySelectorAll('.view-section').forEach(view => { view.classList.remove('active'); });
             const targetView = document.getElementById(viewId); if (targetView) { targetView.classList.add('active'); }
+            if (viewId === 'analyticsView' && typeof renderRadarChart === 'function') { renderRadarChart(); }
             
             if (viewId === 'pricingView') {
                 const user = AppState && AppState.auth ? AppState.auth.user : localStorage.getItem('user');
@@ -2491,6 +2488,42 @@
         function getBaseAcadYear() { let now = new Date(); return (now.getMonth() >= 5) ? (now.getFullYear() - 1911) : (now.getFullYear() - 1912); }
         function calculateTargetYear(offsetStr) { let offset = parseInt(offsetStr); if(isNaN(offset) || offset === -1) return 0; return getBaseAcadYear() + 1 + offset; }
 
+        function hideSplashScreen() {
+            const splash = document.getElementById('splashScreen');
+            if (!splash || splash.dataset.hiding) return;
+            splash.dataset.hiding = '1';
+            const finishHide = () => { splash.style.display = 'none'; };
+            splash.addEventListener('transitionend', finishHide, { once: true });
+            splash.classList.add('hidden');
+            setTimeout(finishHide, 450);
+        }
+
+        function applySystemSeason(resSys) {
+            let season = getCurrentSeason();
+            let examDate;
+            if (resSys && resSys.success && resSys.gsatDate) {
+                season = resSys.season;
+                let dateStr = String(resSys.gsatDate).replace(/-/g, '/');
+                let parts = dateStr.split('/');
+                if (parts.length === 3) {
+                    examDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+                } else {
+                    examDate = new Date(dateStr);
+                }
+            } else {
+                examDate = new Date(season === 116 ? 2027 : season + 1911, 0, season === 116 ? 22 : 16);
+            }
+            const seasonEl = document.getElementById('currentSeasonText');
+            if (seasonEl) seasonEl.textContent = season.toString();
+            let diffDays = Math.floor((examDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
+            if (diffDays >= 0) {
+                const cdEl = document.getElementById('cdDays');
+                const cdWrap = document.getElementById('gsatCountdown');
+                if (cdEl) cdEl.textContent = diffDays;
+                if (cdWrap) cdWrap.style.display = 'inline-flex';
+            }
+        }
+
         window.onload = async () => { 
             applyTheme(); 
             if (!navigator.onLine) document.getElementById('offlineBanner').style.display = 'flex';
@@ -2544,68 +2577,121 @@
                 }
             }
 
-            // 載入已看過的單字
+            // 載入已看過的單字與快取系統賽季資訊（立即呈現，不阻塞首屏）
             const userForSync = AppState.auth.user || savedUser || 'Guest';
             try {
                 const savedViewed = JSON.parse(localStorage.getItem('vocab_viewed_' + userForSync) || '[]');
                 savedViewed.forEach(w => AppState.vocab.viewed.add(w));
             } catch(e) {}
+            try {
+                const cachedSys = JSON.parse(localStorage.getItem('sysInfoCache') || 'null');
+                applySystemSeason(cachedSys);
+            } catch(e) { applySystemSeason(null); }
 
-            const promises = []; 
-            // 動畫完整播完再隱藏
-            promises.push(new Promise(resolve => setTimeout(resolve, 600))); 
-            const sysPromise = apiCall('getSystemInfo'); promises.push(sysPromise);
-
-            let profPromise = null;
-            if (AppState.auth.user && AppState.auth.token) {
-                profPromise = apiCall('getProfileData', { username: AppState.auth.user }); promises.push(profPromise);
-                promises.push(apiCall('getLeaderboardData').then(res => { if(res.success && res.data) { AppState.sys.leaderboard = res.data; AppState.sys.teamLeaderboard = res.teamData || []; } }));
-                promises.push(apiCall('getIncorrectQuestions', { username: AppState.auth.user }).then(res => { if(res.success && res.questions) { AppState.review.cards = res.questions; localStorage.setItem('offlineIncorrect', JSON.stringify(res.questions)); } }));
-                promises.push(apiCall('getFavorites', { username: AppState.auth.user }).then(res => { if(res.success) { AppState.vocab.cache = res.words; AppState.vocab.favorites.clear(); res.words.forEach(w => AppState.vocab.favorites.add(w.word)); } }));
-                if (navigator.onLine) { apiCall('getAllQuestions', { numQuestions: 1500, mode: 'mixed', quizType: '1' }).then(res => { if (res.success) localStorage.setItem('offlineVocab', JSON.stringify(res)); }); }
+            // 系統賽季資訊改為背景非同步更新
+            if (navigator.onLine) {
+                apiCall('getSystemInfo').then(resSys => {
+                    if (resSys && resSys.success) {
+                        try { localStorage.setItem('sysInfoCache', JSON.stringify(resSys)); } catch(e) {}
+                        applySystemSeason(resSys);
+                    }
+                });
             }
 
-            await Promise.all(promises);
-            const resSys = await sysPromise;
-            let season = getCurrentSeason(); let examDate;
-            
-            if (resSys && resSys.success && resSys.gsatDate) { 
-                season = resSys.season; 
-                let dateStr = resSys.gsatDate.replace(/-/g, '/');
-                let parts = dateStr.split('/');
-                if(parts.length === 3) {
-                    examDate = new Date(parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2]));
-                } else {
-                    examDate = new Date(dateStr); 
+            if (AppState.auth.user && AppState.auth.token) {
+                // 先讀離線快取錯題，避免背景更新前為空
+                try {
+                    const cachedIncorrect = JSON.parse(localStorage.getItem('offlineIncorrect') || '[]');
+                    if (Array.isArray(cachedIncorrect) && cachedIncorrect.length > 0) AppState.review.cards = cachedIncorrect;
+                } catch(e) {}
+
+                let cachedProfile = null;
+                try {
+                    const rawCache = JSON.parse(localStorage.getItem('profileCache') || 'null');
+                    if (rawCache && rawCache._user === AppState.auth.user && rawCache.data) {
+                        cachedProfile = rawCache.data;
+                    }
+                } catch(e) {}
+
+                const profPromise = apiCall('getProfileData', { username: AppState.auth.user });
+
+                // 排行榜、錯題本、收藏單字一律改為背景非同步更新，不卡首頁開啟
+                apiCall('getLeaderboardData').then(res => {
+                    if (res && res.success && res.data) {
+                        AppState.sys.leaderboard = res.data;
+                        AppState.sys.teamLeaderboard = res.teamData || [];
+                        if (AppState.sys.currentTeam && typeof window.renderTeamMembersStats === 'function') {
+                            window.renderTeamMembersStats();
+                        }
+                        if (document.getElementById('leaderboardView')?.classList.contains('active')) {
+                            renderRank();
+                        }
+                    }
+                });
+                apiCall('getIncorrectQuestions', { username: AppState.auth.user }).then(res => {
+                    if (res && res.success && res.questions) {
+                        AppState.review.cards = res.questions;
+                        try { localStorage.setItem('offlineIncorrect', JSON.stringify(res.questions)); } catch(e) {}
+                        if (document.getElementById('reviewPage')?.classList.contains('active')) {
+                            setupReviewUI();
+                        }
+                    }
+                });
+                apiCall('getFavorites', { username: AppState.auth.user }).then(res => {
+                    if (res && res.success && Array.isArray(res.words)) {
+                        AppState.vocab.cache = res.words;
+                        AppState.vocab.favorites.clear();
+                        res.words.forEach(w => AppState.vocab.favorites.add(w.word));
+                    }
+                });
+
+                // 節制 1500 題離線題庫更新頻率（24 小時內且已有快取不重複抓取；需更新時延遲 5 秒背景執行）
+                const offlineVocabExists = !!localStorage.getItem('offlineVocab');
+                const lastOfflineSync = parseInt(localStorage.getItem('offlineVocabUpdatedAt') || '0', 10);
+                const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+                if (navigator.onLine && (!offlineVocabExists || (Date.now() - lastOfflineSync >= ONE_DAY_MS))) {
+                    setTimeout(() => {
+                        if (!navigator.onLine) return;
+                        apiCall('getAllQuestions', { numQuestions: 1500, mode: 'mixed', quizType: '1' }).then(res => {
+                            if (res && res.success) {
+                                try {
+                                    localStorage.setItem('offlineVocab', JSON.stringify(res));
+                                    localStorage.setItem('offlineVocabUpdatedAt', String(Date.now()));
+                                } catch(e) {}
+                            }
+                        });
+                    }, 5000);
                 }
-            } else { 
-                examDate = new Date(season === 116 ? 2027 : season + 1911, 0, season === 116 ? 22 : 16); 
-            }
-            
-            document.getElementById('currentSeasonText').textContent = season.toString(); 
-            
-            // 倒數天數：Math.floor 計算
-            let diffDays = Math.floor((examDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)); 
-            
-            if (diffDays >= 0) { 
-                document.getElementById('cdDays').textContent = diffDays; 
-                document.getElementById('gsatCountdown').style.display = 'inline-flex'; 
-            }
 
-            if (AppState.auth.user && AppState.auth.token) {
-                const resProf = await profPromise;
-                if(resProf && resProf.success) { renderGlobalProfile(resProf); }
-                syncOfflineData(); 
+                if (cachedProfile) {
+                    // 有快取時立即渲染畫面並關閉 Splash Screen
+                    renderGlobalProfile(cachedProfile, { fromCache: true });
+                    renderVocabLevels();
+                    if (typeof syncSetupUIFromSelects === 'function') syncSetupUIFromSelects();
+                    showView('setupView', true);
+                    requestAnimationFrame(() => hideSplashScreen());
+
+                    // 背景靜默更新最新個人資料
+                    profPromise.then(resProf => {
+                        if (resProf && resProf.success) { renderGlobalProfile(resProf); }
+                        syncOfflineData();
+                    });
+                } else {
+                    // 無快取時只等待 getProfileData，不等待其他背景清單
+                    const resProf = await profPromise;
+                    if (resProf && resProf.success) { renderGlobalProfile(resProf); }
+                    syncOfflineData();
+                    renderVocabLevels();
+                    if (typeof syncSetupUIFromSelects === 'function') syncSetupUIFromSelects();
+                    showView('setupView', true);
+                    hideSplashScreen();
+                }
+            } else {
+                renderVocabLevels();
+                if (typeof syncSetupUIFromSelects === 'function') syncSetupUIFromSelects();
+                showView('loginView');
+                hideSplashScreen();
             }
-
-            const splash = document.getElementById('splashScreen'); 
-            if(splash) { setTimeout(() => splash.classList.add('hidden'), 250); }
-            
-            // 初次載入時渲染單字書 Level 1-6 與同步設定面板
-            renderVocabLevels();
-            if (typeof syncSetupUIFromSelects === 'function') syncSetupUIFromSelects();
-
-            if (AppState.auth.user && AppState.auth.token) { showView('setupView', true); } else { showView('loginView'); }
         };
 
         window.renderTeamMembersStats = function() {
@@ -2730,8 +2816,13 @@
             window.myRadarChart = new Chart(ctx, { type: 'radar', data: { labels: ['字彙量', '聽力理解', '拼寫準確度', '文法概念', '閱讀邏輯'], datasets: [{ label: '學科能力雷達', data: [stats.vocab, stats.listen, stats.spell, stats.grammar, stats.reading], backgroundColor: 'rgba(59, 130, 246, 0.2)', borderColor: 'rgba(59, 130, 246, 1)', pointBackgroundColor: 'rgba(59, 130, 246, 1)', }] }, options: { scales: { r: { min: 0, max: 100, ticks: { display: false } } }, plugins: { legend: { display: false } } } });
         }
 
-        async function renderGlobalProfile(resProf) {
+        async function renderGlobalProfile(resProf, options = {}) {
             AppState.profile.cache = resProf;
+            if (!options.fromCache && AppState.auth.user && AppState.auth.user !== '訪客') {
+                try {
+                    localStorage.setItem('profileCache', JSON.stringify({ _user: AppState.auth.user, data: resProf }));
+                } catch(e) {}
+            }
             
             // 同步後端的單字進度到前端 Set
             if (resProf.vocabProgress && Array.isArray(resProf.vocabProgress)) {
@@ -2833,7 +2924,10 @@
             if(profileLevelDisplay) { profileLevelDisplay.innerHTML = `<div style="font-size: 1.5em; font-weight: 800; color: var(--secondary-color); margin-bottom: 8px;">Lv. ${level}</div><div style="background: var(--border-color); border-radius: 10px; height: 12px; width: 85%; margin: 0 auto 8px auto; overflow: hidden; position: relative;"><div style="background: var(--secondary-color); width: ${xpProgress}%; height: 100%; border-radius: 10px; transition: 1s ease-out;"></div></div><div style="font-size: 0.9em; font-weight: bold; color: var(--text-muted); margin-bottom: 20px;">XP: ${xp} / ${nextLevelXP}</div>`; }
             
             renderHeatmap(resProf.activityLog);
-            renderRadarChart(); 
+            const analyticsViewEl = document.getElementById('analyticsView');
+            if (analyticsViewEl && analyticsViewEl.classList.contains('active')) {
+                renderRadarChart();
+            } 
 
             const profileStatsDisplay = document.getElementById('profileStatsDisplay');
             if(profileStatsDisplay) { profileStatsDisplay.innerHTML = `<div style="display:flex; justify-content:center; gap: 40px; margin-bottom: 15px;"><div style="text-align:center;"><div style="font-size:1.6em; font-weight:800; color:var(--text-main);">${resProf.totalAnswered}</div><div style="font-size:0.85em; font-weight:600; color:var(--text-muted);">總答題數</div></div><div style="text-align:center;"><div style="font-size:1.6em; font-weight:800; color:var(--text-main);">${resProf.correctRate}</div><div style="font-size:0.85em; font-weight:600; color:var(--text-muted);">答對率</div></div></div>`; }
@@ -2856,12 +2950,13 @@
                 document.getElementById('dashTeamCode').textContent = resProf.teamCode || '讀取中...';
                 AppState.sys.currentTeam = resProf.teamName;
                 window.renderTeamMembersStats();
-                loadTeamChat();
                 if (!window.chatPollInterval) { window.chatPollInterval = setInterval(loadTeamChat, 8000); }
             } else {
                 noTeamArea.style.display = 'block'; dashboardArea.style.display = 'none';
                 if (window.chatPollInterval) { clearInterval(window.chatPollInterval); window.chatPollInterval = null; }
             }
+
+            if (options.fromCache) return;
 
             // --- 依序顯示彈跳視窗 (Queue) ---
             let interruptedByPricing = false;
@@ -3513,6 +3608,8 @@
         }
 
         function loadTeamChat() {
+            const chatOverlay = document.getElementById('fullScreenChatOverlay');
+            if (!chatOverlay || chatOverlay.style.display !== 'flex') return;
             if ((AppState.chat.activeContext === 'team' && !AppState.sys.currentTeam) || 
                 (AppState.chat.activeContext === 'dm' && !AppState.chat.dmTarget) || 
                 !navigator.onLine || AppState.chat.isSyncing) return;
@@ -3776,7 +3873,7 @@
         function handleLogout() { 
             Swal.fire({title:'登出？', showCancelButton:true, confirmButtonColor:'#ef4444'}).then(r=>{
                 if(r.isConfirmed){
-                    const savedUser = AppState.auth.user; AppState.auth.user = null; AppState.auth.token = null; localStorage.removeItem('token'); localStorage.setItem('user', savedUser); 
+                    const savedUser = AppState.auth.user; AppState.auth.user = null; AppState.auth.token = null; localStorage.removeItem('token'); localStorage.removeItem('profileCache'); localStorage.setItem('user', savedUser); 
                     if (window.chatPollInterval) { clearInterval(window.chatPollInterval); window.chatPollInterval = null; }
                     if (window.notifPollInterval) { clearInterval(window.notifPollInterval); window.notifPollInterval = null; }
                     showView('loginView'); document.getElementById('loginUsername').value = savedUser; 
