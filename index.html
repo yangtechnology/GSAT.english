@@ -850,27 +850,6 @@
         body.dark-mode .streak-banner-list { color: #fde68a; }
         body.dark-mode .streak-banner-buff { color: #fca5a5; }
 
-        /* --- QUIZ INSTANT FEEDBACK STATES --- */
-        .option-btn.opt-locked { pointer-events: none; }
-        .option-btn.opt-correct {
-            background-color: #10b981 !important;
-            border-color: #059669 !important;
-            color: #ffffff !important;
-            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
-        }
-        .option-btn.opt-wrong {
-            background-color: #ef4444 !important;
-            border-color: #dc2626 !important;
-            color: #ffffff !important;
-            box-shadow: 0 4px 14px rgba(239, 68, 68, 0.22);
-        }
-        .option-btn.opt-correct-outline {
-            border: 2px solid #10b981 !important;
-            background-color: rgba(16, 185, 129, 0.1) !important;
-            color: var(--text-main) !important;
-        }
-        .option-btn-inner { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-
         /* --- ESSAY WORD COUNTER & QUOTA CARD --- */
         .essay-word-counter {
             display: inline-flex; align-items: center; gap: 6px; margin-top: 8px;
@@ -4964,7 +4943,7 @@
             if (document.getElementById('reviewPage').classList.contains('active') && document.getElementById('flashcardModeContainer').style.display === 'block') { if (e.code === 'Space') { e.preventDefault(); const fc = document.getElementById('fcContainer'); if (fc) fc.classList.toggle('flipped'); } else if (e.code === 'ArrowLeft') { if (!document.getElementById('fcPrev').disabled) document.getElementById('fcPrev').click(); } else if (e.code === 'ArrowRight') { if (!document.getElementById('fcNext').disabled) document.getElementById('fcNext').click(); } }
         });
 
-        function processQuizData(res) { Swal.close(); if (res.error || (!res.success && res.message)) { Swal.fire('提示', res.error || res.message, 'info'); return; } AppState.quiz.data = res.questions; AppState.quiz.total = res.totalQuestions; if (AppState.quiz.data.length > 0) { QuotaManager.addQuiz(res.questions.length); AppState.quiz.currentIndex = 0; AppState.quiz.answers = {}; AppState.quiz.lockedQuestions = {}; document.getElementById('totalQNum').textContent = AppState.quiz.total; showView('quizView', false, { force: true }); renderQuestion(0); } }
+        function processQuizData(res) { Swal.close(); if (res.error || (!res.success && res.message)) { Swal.fire('提示', res.error || res.message, 'info'); return; } AppState.quiz.data = res.questions; AppState.quiz.total = res.totalQuestions; if (AppState.quiz.data.length > 0) { QuotaManager.addQuiz(res.questions.length); AppState.quiz.currentIndex = 0; AppState.quiz.answers = {}; document.getElementById('totalQNum').textContent = AppState.quiz.total; showView('quizView', false, { force: true }); renderQuestion(0); } }
         document.addEventListener('selectionchange', () => { if (document.activeElement && document.activeElement.id === 'typingInput') updateSpellVisual(); });
         function initSpellTemplate(word) { const pureWord = getSpellBaseWord(word); AppState.quiz.spellTemplate = []; for(let i=0; i<pureWord.length; i++) { const char = pureWord[i]; if (/[^a-zA-Z]/.test(char)) { AppState.quiz.spellTemplate.push(char); } else { let start = i, end = i; while(start > 0 && /[a-zA-Z]/.test(pureWord[start-1])) start--; while(end < pureWord.length - 1 && /[a-zA-Z]/.test(pureWord[end+1])) end++; if (end - start + 1 <= 2 || i === start || i === end) AppState.quiz.spellTemplate.push(char); else AppState.quiz.spellTemplate.push('_'); } } }
         function updateSpellVisual() { const input = document.getElementById('typingInput'); const val = input.value.toLowerCase(); const cursorPos = input.selectionStart || 0; let displayStr = ""; let typedIndex = 0; for(let i=0; i<AppState.quiz.spellTemplate.length; i++) { if (AppState.quiz.spellTemplate[i] === ' ') { displayStr += "&nbsp;&nbsp;"; continue; } if (AppState.quiz.spellTemplate[i] !== '_') { displayStr += AppState.quiz.spellTemplate[i] + " "; continue; } if (typedIndex === cursorPos) displayStr += `<span class="spell-cursor"></span>`; if (typedIndex < val.length) displayStr += `<span style="color:var(--danger-color); pointer-events: auto; cursor:pointer;" onclick="setSpellCursor(${typedIndex}, event)">${val[typedIndex]}</span> `; else displayStr += `<span style="color:var(--text-muted); opacity: 0.5; pointer-events: auto; cursor:pointer;" onclick="setSpellCursor(${val.length}, event)">_</span> `; typedIndex++; } if (cursorPos === typedIndex) displayStr += `<span class="spell-cursor"></span>`; document.getElementById('spellVisual').innerHTML = displayStr; }
@@ -5039,48 +5018,21 @@
         }
         function renderOptionsUI(q, container) {
             container.innerHTML = '';
-            if (!AppState.quiz.lockedQuestions) AppState.quiz.lockedQuestions = {};
-            const isLocked = !!AppState.quiz.lockedQuestions[q.id];
-            const chosenAns = AppState.quiz.answers[q.id];
-
-            const applyOptionVisual = (btn, word, picked) => {
-                btn.classList.add('opt-locked');
-                const isRightChoice = word === q.correctAnswer;
-                const isPicked = word === picked;
-                if (isPicked && isRightChoice) {
-                    btn.classList.add('opt-correct');
-                    btn.innerHTML = `<span class="option-btn-inner"><span>${escapeHTML(word)}</span>${uiIcon('check', 18)}</span>`;
-                } else if (isPicked && !isRightChoice) {
-                    btn.classList.add('opt-wrong');
-                    btn.innerHTML = `<span class="option-btn-inner"><span>${escapeHTML(word)}</span>${uiIcon('x', 18)}</span>`;
-                } else if (!isPicked && isRightChoice) {
-                    btn.classList.add('opt-correct-outline');
-                    btn.innerHTML = `<span class="option-btn-inner"><span>${escapeHTML(word)}</span>${uiIcon('check', 18, 'color:#10b981;')}</span>`;
-                }
-            };
-
             q.options.forEach(word => {
                 const btn = document.createElement('button');
                 btn.className = 'option-btn';
                 btn.textContent = word;
-                if (isLocked) {
-                    applyOptionVisual(btn, word, chosenAns);
+                if (AppState.quiz.answers[q.id] === word) {
+                    btn.classList.add('selected');
                 }
                 btn.onclick = () => {
-                    if (AppState.quiz.lockedQuestions[q.id]) return;
-                    AppState.quiz.lockedQuestions[q.id] = true;
                     AppState.quiz.answers[q.id] = word;
-                    Array.from(container.children).forEach((b, idx) => {
-                        applyOptionVisual(b, q.options[idx], word);
-                    });
-                    if (q.correctWord) {
-                        const cleanEn = getPureWord(q.correctWord);
-                        if (cleanEn) speakWord(cleanEn, 0.85);
-                    }
+                    Array.from(container.children).forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected');
                     clearTimeout(AppState.quiz.timer);
                     const isLastQuestion = AppState.quiz.currentIndex >= AppState.quiz.data.length - 1;
                     if (!isLastQuestion) {
-                        AppState.quiz.timer = setTimeout(() => { handleNextQuestion(); }, 900);
+                        AppState.quiz.timer = setTimeout(() => { handleNextQuestion(); }, 250);
                     }
                 };
                 container.appendChild(btn);
