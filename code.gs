@@ -150,8 +150,28 @@ function migrateLegacyIncorrectSheet(username, skipLock) {
     }
 }
 
+function getCachedPureWordsList() {
+    try {
+        const cache = CacheService.getScriptCache();
+        const part1 = cache.get('pureWords_v1_1');
+        const part2 = cache.get('pureWords_v1_2');
+        if (part1 && part2) {
+            return JSON.parse(part1).concat(JSON.parse(part2));
+        }
+        const pureList = getCleanWordsData().map(row => getPureWordBackend(row[0]));
+        const half = Math.ceil(pureList.length / 2);
+        try {
+            cache.put('pureWords_v1_1', JSON.stringify(pureList.slice(0, half)), 21600);
+            cache.put('pureWords_v1_2', JSON.stringify(pureList.slice(half)), 21600);
+        } catch (ce) {}
+        return pureList;
+    } catch (e) {
+        return getCleanWordsData().map(row => getPureWordBackend(row[0]));
+    }
+}
+
 function encodeVocabBitmask(viewedWords, allWordsData) {
-    const wordsArr = Array.isArray(allWordsData) ? allWordsData : getCleanWordsData();
+    const wordsArr = Array.isArray(allWordsData) ? allWordsData : getCachedPureWordsList();
     const viewedSet = new Set();
     (viewedWords || []).forEach(w => {
         const norm = getPureWordBackend(w).toLowerCase();
@@ -160,7 +180,8 @@ function encodeVocabBitmask(viewedWords, allWordsData) {
     const byteLen = Math.ceil(wordsArr.length / 8);
     const unsignedBytes = new Array(byteLen).fill(0);
     for (let i = 0; i < wordsArr.length; i++) {
-        const pure = getPureWordBackend(wordsArr[i][0]).toLowerCase();
+        const rawItem = wordsArr[i];
+        const pure = getPureWordBackend(Array.isArray(rawItem) ? rawItem[0] : rawItem).toLowerCase();
         if (pure && viewedSet.has(pure)) {
             unsignedBytes[i >> 3] |= (1 << (i & 7));
         }
@@ -175,14 +196,15 @@ function decodeVocabBitmask(storedStr, allWordsData) {
     if (!raw) return [];
     if (raw.indexOf('BM1:') === 0) {
         try {
-            const wordsArr = Array.isArray(allWordsData) ? allWordsData : getCleanWordsData();
+            const wordsArr = Array.isArray(allWordsData) ? allWordsData : getCachedPureWordsList();
             const bytes = Utilities.base64Decode(raw.substring(4));
             const result = [];
             const maxBits = Math.min(wordsArr.length, bytes.length * 8);
             for (let i = 0; i < maxBits; i++) {
                 const byteVal = bytes[i >> 3] & 0xFF;
                 if (byteVal & (1 << (i & 7))) {
-                    const pure = getPureWordBackend(wordsArr[i][0]);
+                    const rawItem = wordsArr[i];
+                    const pure = Array.isArray(rawItem) ? getPureWordBackend(rawItem[0]) : String(rawItem || '').trim();
                     if (pure) result.push(pure);
                 }
             }
@@ -814,7 +836,7 @@ function syncVocabProgress(username, viewedWords) {
         const row = findUserRow(USER_SUMMARY_SHEET_NAME, username);
         if (row === -1) return { success: false, message: '找不到使用者' };
         const sheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME);
-        const encoded = encodeVocabBitmask(viewedWords || [], getCleanWordsData());
+        const encoded = encodeVocabBitmask(viewedWords || []);
         // 將壓縮後進度寫入第 18 欄
         sheet.getRange(row, 18).setValue(encoded);
         return { success: true };
@@ -1693,8 +1715,9 @@ function checkAndConsumeQuota(username, actionType) {
     const customKey = data[7] ? data[7].toString().trim() : '';
     let tutorCnt = parseInt(data[8]) || 0; 
     let essayCnt = parseInt(data[9]) || 0;
-    const lastDateStr = data[10] ? new Date(data[10]).toDateString() : ''; 
-    const todayStr = new Date().toDateString();
+    const parsedApiDate = data[10] ? new Date(data[10]) : null;
+    const lastDateStr = (parsedApiDate && !isNaN(parsedApiDate.getTime())) ? Utilities.formatDate(parsedApiDate, "Asia/Taipei", "yyyy-MM-dd") : '';
+    const todayStr = getTaipeiDateString();
 
     if (customKey && customKey.startsWith('AIza')) return { allowed: true, apiKey: customKey };
 
@@ -2003,8 +2026,9 @@ function getProfileData(username) {
         spell: { a: parseInt(rawModeStats.spell && rawModeStats.spell.a, 10) || 0, c: parseInt(rawModeStats.spell && rawModeStats.spell.c, 10) || 0 }
     };
     const todayAnswered = parseInt(activityLog['_q_' + getTaipeiDateString()], 10) || 0;
-    const lastApiDateStr = data[10] ? new Date(data[10]).toDateString() : '';
-    const isApiDateToday = (lastApiDateStr === new Date().toDateString());
+    const parsedApiDate = data[10] ? new Date(data[10]) : null;
+    const lastApiDateStr = (parsedApiDate && !isNaN(parsedApiDate.getTime())) ? Utilities.formatDate(parsedApiDate, "Asia/Taipei", "yyyy-MM-dd") : '';
+    const isApiDateToday = (lastApiDateStr === getTaipeiDateString());
     const todayTutorUsed = isApiDateToday ? (parseInt(data[8], 10) || 0) : 0;
     const todayEssayUsed = isApiDateToday ? (parseInt(data[9], 10) || 0) : 0;
 

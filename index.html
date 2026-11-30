@@ -371,12 +371,114 @@
 
         .emoji-picker-popup { border-radius: 24px !important; padding: 15px !important; max-width: 90%; }
         
+        #printHandoutSheet { display: none; }
+
+        @page { size: A4; margin: 12mm; }
+
         @media print {
-            .navbar, .core-quick-nav, .theme-toggle-float, .nav-menu, #navButtonsArea, .fc-nav, #startReviewBtn, #offlineBanner { display: none !important; }
-            body, .main-content { background: white !important; color: black !important; }
-            .flashcard-container { page-break-inside: avoid; border: 1px solid #000; margin: 10px; width: 45%; display: inline-block; height: 150px; }
-            .review-list-item { border: none; border-bottom: 1px solid #ccc; background: transparent !important; color: black !important; }
-            .list-speak-btn { display: none !important; }
+            html, body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                overflow: visible !important;
+                height: auto !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            body > *:not(#printHandoutSheet) { display: none !important; }
+            #printHandoutSheet {
+                display: block !important;
+                width: 100% !important;
+                max-width: none !important;
+                max-height: none !important;
+                overflow: visible !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                font-family: 'Inter', 'Noto Sans TC', sans-serif;
+                font-size: 9.5pt;
+                line-height: 1.38;
+            }
+            .ph-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-end;
+                border-bottom: 2px solid #0f172a;
+                padding-bottom: 6px;
+                margin-bottom: 10px;
+                gap: 12px;
+            }
+            .ph-title {
+                font-size: 15pt;
+                font-weight: 900;
+                color: #0f172a;
+                margin: 0;
+                letter-spacing: -0.3px;
+            }
+            .ph-subtitle {
+                font-size: 9.5pt;
+                font-weight: 700;
+                color: #334155;
+                margin-top: 2px;
+            }
+            .ph-meta {
+                text-align: right;
+                font-size: 8.5pt;
+                color: #475569;
+                line-height: 1.45;
+                font-variant-numeric: tabular-nums;
+            }
+            .ph-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                column-gap: 16px;
+                row-gap: 0;
+            }
+            .ph-item {
+                display: flex;
+                align-items: baseline;
+                gap: 6px;
+                padding: 5px 2px;
+                border-bottom: 1px solid #cbd5e1;
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            .ph-num {
+                width: 26px;
+                flex-shrink: 0;
+                font-size: 8.5pt;
+                font-weight: 700;
+                color: #475569;
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+            .ph-word {
+                width: 40%;
+                flex-shrink: 0;
+                font-weight: 800;
+                color: #0f172a;
+                word-break: break-word;
+            }
+            .ph-meaning {
+                flex: 1;
+                min-width: 0;
+                color: #1e293b;
+                word-break: break-word;
+            }
+            .ph-blank {
+                display: inline-block;
+                width: 100%;
+                border-bottom: 1px solid #475569;
+                height: 1.05em;
+                vertical-align: bottom;
+            }
+            .ph-check {
+                width: 15px;
+                flex-shrink: 0;
+                text-align: center;
+                font-size: 11pt;
+                color: #334155;
+                line-height: 1;
+            }
         }
 
         @media (max-width: 850px) {
@@ -1609,7 +1711,7 @@
                     <span class="ico-chip ico-blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg></span>
                     <span>大考 7000 單字書</span>
                 </h2>
-                <button class="btn btn-outline" style="width:auto; padding:8px 14px; margin:0;" onclick="window.print()">
+                <button class="btn btn-outline" style="width:auto; padding:8px 14px; margin:0;" onclick="openPrintExportModal('vocab')">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                     <span>匯出 PDF / 列印</span>
                 </button>
@@ -1663,7 +1765,7 @@
                     <span class="ico-chip ico-purple"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"></path><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"></path></svg></span>
                     <span>SRS 記憶引擎 (SM-2)</span>
                 </h2>
-                <button class="btn btn-outline" style="width:auto; padding:8px 14px; margin:0;" onclick="window.print()">
+                <button class="btn btn-outline" style="width:auto; padding:8px 14px; margin:0;" onclick="openPrintExportModal('review')">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                     <span>匯出 PDF / 列印</span>
                 </button>
@@ -1736,6 +1838,10 @@
                 <span class="ico-chip ico-purple"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg></span>
                 <span>AI 作文批改</span>
             </h2>
+            <div class="range-seg-group ai-tab-switcher" style="grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 14px;">
+                <button type="button" class="range-seg-btn active" onclick="showView('aiEssayView')">AI 作文批改</button>
+                <button type="button" class="range-seg-btn" onclick="showView('aiTutorView')">隨身解題家教</button>
+            </div>
             <p class="subtitle">大考中心鐵血模式：依據 115 年標準，提供五大細項給分與分析。</p>
             <div class="input-group"><label>作文題目 / 寫作情境</label><input type="text" id="essayTopicInput" placeholder="例如: 餐廳出現寵物... (選填)"></div>
             <div class="input-group">
@@ -1762,6 +1868,10 @@
                 <span class="ico-chip ico-purple"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3Z"></path></svg></span>
                 <span>隨身解題家教</span>
             </h2>
+            <div class="range-seg-group ai-tab-switcher" style="grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 14px;">
+                <button type="button" class="range-seg-btn" onclick="showView('aiEssayView')">AI 作文批改</button>
+                <button type="button" class="range-seg-btn active" onclick="showView('aiTutorView')">隨身解題家教</button>
+            </div>
             <p class="subtitle">遇到不懂的文法或題目？貼上來，AI 老師幫你解惑！</p>
             <div class="input-group"><label>題目或段落內容</label><textarea id="tutorContextInput" placeholder="例如: Having finished his homework..."></textarea></div>
             <div class="input-group"><label>你想問什麼？</label><input type="text" id="tutorDoubtInput" placeholder="例如: 為什麼是用 Having finished？"></div>
@@ -2430,7 +2540,7 @@
                     }
                 });
             },
-            getDateKey: () => new Date().toISOString().split('T')[0],
+            getDateKey: () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' }),
             getStats: () => JSON.parse(localStorage.getItem(`dailyUsage_${QuotaManager.getDateKey()}`) || '{"quiz":0,"aiQ":0,"aiEssay":0,"adCounter":0}'),
             saveStats: (s) => localStorage.setItem(`dailyUsage_${QuotaManager.getDateKey()}`, JSON.stringify(s)),
             addQuiz: (count) => { let s = QuotaManager.getStats(); s.quiz += count; QuotaManager.saveStats(s); },
@@ -4731,7 +4841,18 @@
         function speakWord(text, rate = 0.85) { if (!('speechSynthesis' in window)) return; window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = rate; window.speechSynthesis.speak(u); }
 
         document.addEventListener('keydown', (e) => {
-            if (e.ctrlKey && e.key === 'p') { if (document.getElementById('vocabBookView').classList.contains('active') || document.getElementById('reviewPage').classList.contains('active')) { e.preventDefault(); window.print(); } }
+            if ((e.ctrlKey || e.metaKey) && e.key && e.key.toLowerCase() === 'p') {
+                if (document.getElementById('vocabBookView')?.classList.contains('active')) {
+                    e.preventDefault();
+                    openPrintExportModal('vocab');
+                    return;
+                }
+                if (document.getElementById('reviewPage')?.classList.contains('active')) {
+                    e.preventDefault();
+                    openPrintExportModal('review');
+                    return;
+                }
+            }
             if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
             if (document.querySelector('.swal2-container')) return;
             if (document.getElementById('quizView')?.classList.contains('active') && AppState.quiz.data && AppState.quiz.data.length > 0) {
@@ -5065,6 +5186,7 @@
             if (!AppState.vocab.isListMode) renderSingleVocabCard();
         }
         function showLetterCards(letter) {
+            AppState.vocab.currentLetter = letter;
             AppState.vocab.fullLetterList = AppState.vocab.list.filter(w => w.firstLetter === letter);
             AppState.vocab.letterList = AppState.vocab.fullLetterList.slice();
             AppState.vocab.cardIndex = 0;
@@ -6407,7 +6529,241 @@
                 panel.style.display = 'none';
             }
         };
+
+        // ==========================================
+        // 專屬 PDF / 列印學習講義系統
+        // ==========================================
+        function renderAndPrintHandout(items, subtitle, mode) {
+            const sheet = document.getElementById('printHandoutSheet');
+            if (!sheet) return;
+            if (!Array.isArray(items) || items.length === 0) {
+                Swal.fire('無可匯出單字', '此範圍目前沒有單字可供產生講義。', 'info');
+                return;
+            }
+            const modeLabelMap = {
+                full: '完整背誦講義',
+                en2ch: '英翻中自測卷（遮蔽中文）',
+                ch2en: '中翻英自測卷（遮蔽英文）'
+            };
+            const modeLabel = modeLabelMap[mode] || modeLabelMap.full;
+            const dateStr = new Date().toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+            let rowsHtml = '';
+            items.forEach((item, idx) => {
+                const wordStr = escapeHTML(String(item.word || '').trim());
+                const meaningStr = escapeHTML(String(item.meaning || '').trim());
+                const enCell = (mode === 'ch2en') ? '<span class="ph-blank"></span>' : wordStr;
+                const chCell = (mode === 'en2ch') ? '<span class="ph-blank"></span>' : meaningStr;
+                rowsHtml += `<div class="ph-item"><span class="ph-num">${idx + 1}.</span><span class="ph-word">${enCell}</span><span class="ph-meaning">${chCell}</span><span class="ph-check">□</span></div>`;
+            });
+
+            sheet.innerHTML = `
+                <div class="ph-header">
+                    <div>
+                        <h1 class="ph-title">Vocab Nexus 學習講義</h1>
+                        <div class="ph-subtitle">${escapeHTML(subtitle || '單字總表')}｜${escapeHTML(modeLabel)}</div>
+                    </div>
+                    <div class="ph-meta">
+                        <div>匯出日期：${escapeHTML(dateStr)}</div>
+                        <div>總字數：${items.length} 字</div>
+                    </div>
+                </div>
+                <div class="ph-grid">${rowsHtml}</div>
+            `;
+
+            const clearSheet = () => {
+                const el = document.getElementById('printHandoutSheet');
+                if (el) el.innerHTML = '';
+            };
+            window.onafterprint = clearSheet;
+            window.addEventListener('afterprint', clearSheet, { once: true });
+
+            Swal.close();
+            setTimeout(() => { window.print(); }, 180);
+        }
+
+        function openPrintExportModal(source) {
+            const modeOptionsHtml = `
+                <label style="display:block; text-align:left; font-weight:700; font-size:0.92em; margin:12px 0 6px 0; color:var(--text-main);">講義排版模式</label>
+                <select id="swalPrintMode" class="exam-text-input" style="margin-bottom:4px; background:var(--bg-color); color:var(--text-main);">
+                    <option value="full">1. 完整背誦講義（英文＋中文＋勾選框）</option>
+                    <option value="en2ch">2. 英翻中自測卷（遮蔽中文，手寫底線）</option>
+                    <option value="ch2en">3. 中翻英自測卷（遮蔽英文，手寫底線）</option>
+                </select>
+            `;
+
+            if (source === 'review') {
+                const cards = Array.isArray(AppState.review.cards) ? AppState.review.cards : [];
+                if (cards.length === 0) {
+                    Swal.fire('尚無錯題', '目前記憶庫中沒有可匯出的錯題紀錄！', 'info');
+                    return;
+                }
+                const dueCards = cards.filter(q => q && q.isDue);
+                const scopeHtml = `
+                    <label style="display:block; text-align:left; font-weight:700; font-size:0.92em; margin-bottom:6px; color:var(--text-main);">匯出錯題範圍</label>
+                    <select id="swalPrintReviewScope" class="exam-text-input" style="margin-bottom:4px; background:var(--bg-color); color:var(--text-main);">
+                        ${dueCards.length > 0 ? `<option value="due" selected>僅今日待複習（${dueCards.length} 題）</option>` : ''}
+                        <option value="all" ${dueCards.length === 0 ? 'selected' : ''}>全部錯題（${cards.length} 題）</option>
+                    </select>
+                `;
+                Swal.fire({
+                    title: '匯出錯題講義 / PDF',
+                    html: `<div style="text-align:left;">${scopeHtml}${modeOptionsHtml}</div>`,
+                    showCancelButton: true,
+                    confirmButtonText: '產生並列印 / 存成 PDF',
+                    cancelButtonText: '取消',
+                    confirmButtonColor: '#0066ff',
+                    background: 'var(--card-bg)',
+                    color: 'var(--text-main)',
+                    preConfirm: () => ({
+                        scope: document.getElementById('swalPrintReviewScope').value,
+                        mode: document.getElementById('swalPrintMode').value
+                    })
+                }).then(res => {
+                    if (!res.isConfirmed || !res.value) return;
+                    const chosen = res.value.scope === 'due' ? dueCards : cards;
+                    const subtitle = res.value.scope === 'due' ? '錯題本・今日待複習' : '錯題本・全部錯題';
+                    const normalized = chosen.map(q => {
+                        const qStr = String(q.question || '').trim();
+                        const aStr = String(q.correctAnswer || '').trim();
+                        const hasChinese = /[\u4E00-\u9FFF]/.test(qStr);
+                        const enRaw = hasChinese ? aStr : qStr;
+                        const chRaw = hasChinese ? qStr : aStr;
+                        return { word: getPureWord(enRaw) || enRaw, meaning: chRaw };
+                    });
+                    renderAndPrintHandout(normalized, subtitle, res.value.mode);
+                });
+                return;
+            }
+
+            // source === 'vocab'
+            const flashArea = document.getElementById('vocabFlashcardArea');
+            const navArea = document.getElementById('vocabNavArea');
+            const isFlashVisible = flashArea && flashArea.style.display !== 'none';
+            const isNavVisible = navArea && navArea.style.display !== 'none';
+
+            if (isFlashVisible && Array.isArray(AppState.vocab.letterList) && AppState.vocab.letterList.length > 0) {
+                const count = AppState.vocab.letterList.length;
+                let autoSubtitle = '單字書清單';
+                if (AppState.vocab.level > 0) {
+                    const ltr = AppState.vocab.currentLetter ? `・字母 ${AppState.vocab.currentLetter}` : '';
+                    autoSubtitle = `Level ${AppState.vocab.level}${ltr}${AppState.vocab.onlyUnviewed ? '（未看過）' : ''}`;
+                } else {
+                    autoSubtitle = `精選／不熟單字${AppState.vocab.onlyUnviewed ? '（未看過）' : ''}`;
+                }
+                Swal.fire({
+                    title: '匯出單字講義 / PDF',
+                    html: `<div style="text-align:left;"><div style="font-size:0.9em; color:var(--text-muted); margin-bottom:6px;">匯出範圍：<strong style="color:var(--text-main);">${escapeHTML(autoSubtitle)}</strong>（共 ${count} 字）</div>${modeOptionsHtml}</div>`,
+                    showCancelButton: true,
+                    confirmButtonText: '產生並列印 / 存成 PDF',
+                    cancelButtonText: '取消',
+                    confirmButtonColor: '#0066ff',
+                    background: 'var(--card-bg)',
+                    color: 'var(--text-main)',
+                    preConfirm: () => ({ mode: document.getElementById('swalPrintMode').value })
+                }).then(res => {
+                    if (!res.isConfirmed || !res.value) return;
+                    const normalized = AppState.vocab.letterList.map(w => ({
+                        word: getPureWord(w.word) || w.pureWord || String(w.word || ''),
+                        meaning: String(w.meaning || '')
+                    }));
+                    renderAndPrintHandout(normalized, autoSubtitle, res.value.mode);
+                });
+                return;
+            }
+
+            if (isNavVisible && Array.isArray(AppState.vocab.list) && AppState.vocab.list.length > 0) {
+                const count = AppState.vocab.list.length;
+                const autoSubtitle = `Level ${AppState.vocab.level} 完整詞庫`;
+                Swal.fire({
+                    title: '匯出單字講義 / PDF',
+                    html: `<div style="text-align:left;"><div style="font-size:0.9em; color:var(--text-muted); margin-bottom:6px;">匯出範圍：<strong style="color:var(--text-main);">${escapeHTML(autoSubtitle)}</strong>（共 ${count} 字）</div>${modeOptionsHtml}</div>`,
+                    showCancelButton: true,
+                    confirmButtonText: '產生並列印 / 存成 PDF',
+                    cancelButtonText: '取消',
+                    confirmButtonColor: '#0066ff',
+                    background: 'var(--card-bg)',
+                    color: 'var(--text-main)',
+                    preConfirm: () => ({ mode: document.getElementById('swalPrintMode').value })
+                }).then(res => {
+                    if (!res.isConfirmed || !res.value) return;
+                    const normalized = AppState.vocab.list.map(w => ({
+                        word: getPureWord(w.word) || w.pureWord || String(w.word || ''),
+                        meaning: String(w.meaning || '')
+                    }));
+                    renderAndPrintHandout(normalized, autoSubtitle, res.value.mode);
+                });
+                return;
+            }
+
+            // 停留在單字書首頁：讓使用者挑選不熟單字或 Level 1-6
+            const vocabPickerHtml = `
+                <label style="display:block; text-align:left; font-weight:700; font-size:0.92em; margin-bottom:6px; color:var(--text-main);">選擇匯出字庫範圍</label>
+                <select id="swalPrintVocabSource" class="exam-text-input" style="margin-bottom:4px; background:var(--bg-color); color:var(--text-main);">
+                    <option value="favorites">我的不熟單字</option>
+                    <option value="1">Level 1（升高中必背）</option>
+                    <option value="2">Level 2（升高中必背）</option>
+                    <option value="3">Level 3（高中基礎）</option>
+                    <option value="4">Level 4（學測常考）</option>
+                    <option value="5">Level 5（學測常考進階）</option>
+                    <option value="6">Level 6（學測進階）</option>
+                </select>
+            `;
+            Swal.fire({
+                title: '匯出單字講義 / PDF',
+                html: `<div style="text-align:left;">${vocabPickerHtml}${modeOptionsHtml}</div>`,
+                showCancelButton: true,
+                confirmButtonText: '產生並列印 / 存成 PDF',
+                cancelButtonText: '取消',
+                confirmButtonColor: '#0066ff',
+                background: 'var(--card-bg)',
+                color: 'var(--text-main)',
+                preConfirm: () => ({
+                    vocabSource: document.getElementById('swalPrintVocabSource').value,
+                    mode: document.getElementById('swalPrintMode').value
+                })
+            }).then(res => {
+                if (!res.isConfirmed || !res.value) return;
+                const { vocabSource, mode } = res.value;
+                if (vocabSource === 'favorites') {
+                    const isGuest = localStorage.getItem('currentUser') === 'Guest' || !AppState.auth.user || AppState.auth.user === '訪客';
+                    if (isGuest) {
+                        Swal.fire('權限不足', '請先登入以匯出您的不熟單字！', 'warning');
+                        return;
+                    }
+                    if (!navigator.onLine) {
+                        const cachedFavs = Array.isArray(AppState.vocab.cache) ? AppState.vocab.cache : [];
+                        if (cachedFavs.length === 0) return Swal.fire('離線中', '目前無離線不熟單字快取。', 'info');
+                        renderAndPrintHandout(cachedFavs.map(w => ({ word: getPureWord(w.word) || w.pureWord || String(w.word || ''), meaning: String(w.meaning || '') })), '我的不熟單字', mode);
+                        return;
+                    }
+                    showLoading('載入不熟單字清單中...');
+                    apiCall('getFavorites', { username: AppState.auth.user }).then(fRes => {
+                        if (fRes && fRes.success && Array.isArray(fRes.words) && fRes.words.length > 0) {
+                            AppState.vocab.cache = fRes.words;
+                            renderAndPrintHandout(fRes.words.map(w => ({ word: getPureWord(w.word) || w.pureWord || String(w.word || ''), meaning: String(w.meaning || '') })), '我的不熟單字', mode);
+                        } else {
+                            Swal.fire('尚無收藏', '您目前還沒有收藏任何不熟單字喔！', 'info');
+                        }
+                    });
+                } else {
+                    if (!navigator.onLine) {
+                        Swal.fire('離線中', '載入 Level 詞庫需要網路連線。', 'error');
+                        return;
+                    }
+                    showLoading(`載入 Level ${vocabSource} 詞庫中...`);
+                    apiCall('getVocabByLevel', { level: vocabSource }).then(vRes => {
+                        if (vRes && vRes.success && Array.isArray(vRes.words) && vRes.words.length > 0) {
+                            renderAndPrintHandout(vRes.words.map(w => ({ word: getPureWord(w.word) || w.pureWord || String(w.word || ''), meaning: String(w.meaning || '') })), `Level ${vocabSource} 完整詞庫`, mode);
+                        } else {
+                            Swal.fire('讀取失敗', `無法取得 Level ${vocabSource} 詞庫資料。`, 'error');
+                        }
+                    });
+                }
+            });
+        }
     </script>
+    <div id="printHandoutSheet"></div>
     <script src="./app.js" defer></script>
 </body>
 
