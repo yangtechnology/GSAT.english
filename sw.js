@@ -1,15 +1,21 @@
 // Vocab Nexus Service Worker
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/6.4.1/workbox-sw.js');
 
+const ACTIVE_CACHES = ['vocab-nexus-static-v3', 'vocab-nexus-media-v2'];
+
 if (workbox) {
-  // Cache primary application shell assets (HTML, CSS, JS)
+  workbox.core.skipWaiting();
+  workbox.core.clientsClaim();
+
+  // Primary application shell assets (HTML, CSS, JS) - Network First with 3s offline fallback
   workbox.routing.registerRoute(
     ({ request }) =>
       request.destination === 'document' ||
       request.destination === 'script' ||
       request.destination === 'style',
-    new workbox.strategies.StaleWhileRevalidate({
-      cacheName: 'vocab-nexus-static-v2',
+    new workbox.strategies.NetworkFirst({
+      cacheName: 'vocab-nexus-static-v3',
+      networkTimeoutSeconds: 3,
     })
   );
 
@@ -30,3 +36,16 @@ if (workbox) {
 } else {
   console.warn('Vocab Nexus SW: Workbox failed to load.');
 }
+
+// Clean up legacy caches on activate
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((cacheNames) =>
+      Promise.all(
+        cacheNames
+          .filter((name) => name.startsWith('vocab-nexus-') && !ACTIVE_CACHES.includes(name))
+          .map((name) => caches.delete(name))
+      )
+    )
+  );
+});

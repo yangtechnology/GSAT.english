@@ -402,7 +402,7 @@ function doPost(e) {
         const data = request.data || {};
         let result = {};
 
-        const protectedActions = ['saveQuizResult', 'updateUserCredentials', 'bindEmail', 'bindLine', 'unbindLine', 'updateApiKey', 'toggleFavorite', 'uploadAvatarToDrive', 'aiDictionary', 'aiEssayGrading', 'aiMockExamGrading', 'aiTutor', 'createTeam', 'joinTeam', 'leaveTeam', 'syncChat', 'syncDM', 'sendDM', 'syncVocabProgress', 'createOrder', 'createPost', 'likePost', 'commentPost', 'toggleCommentLike', 'getMyInbox', 'manageTeamAdmin', 'kickTeamMember', 'togglePushPref', 'getProfileData', 'getIncorrectQuestions', 'getFavorites', 'getReviewQuestions'];
+        const protectedActions = ['saveQuizResult', 'updateUserCredentials', 'bindEmail', 'bindLine', 'unbindLine', 'updateApiKey', 'toggleFavorite', 'uploadAvatarToDrive', 'aiDictionary', 'aiEssayGrading', 'aiMockExamGrading', 'aiTutor', 'createTeam', 'joinTeam', 'leaveTeam', 'syncChat', 'syncDM', 'sendDM', 'syncVocabProgress', 'createOrder', 'createPost', 'likePost', 'commentPost', 'toggleCommentLike', 'getMyInbox', 'manageTeamAdmin', 'kickTeamMember', 'togglePushPref', 'getProfileData', 'getIncorrectQuestions', 'getFavorites', 'getReviewQuestions', 'removeIncorrectQuestion'];
         if (protectedActions.includes(action)) {
             if (!verifyToken(data.username, data.sessionToken)) { 
                 return output.setContent(JSON.stringify({ success: false, message: '登入驗證失效，請重新登入。' })); 
@@ -433,6 +433,7 @@ function doPost(e) {
             case 'getReviewQuestions': result = getReviewQuestions(data.username, data.amount, data.category); break;
             case 'saveQuizResult': result = saveQuizResult(data.username, data.quizSubmissionData, data.isReviewMode); break; 
             case 'getIncorrectQuestions': result = getIncorrectQuestions(data.username); break;
+            case 'removeIncorrectQuestion': result = removeIncorrectQuestion(data.username, data.questionText); break;
             case 'getProfileData': result = getProfileData(data.username); break;
             case 'getFavorites': result = getFavorites(data.username); break;
             case 'toggleFavorite': result = toggleFavorite(data.username, data.word, data.meaning, data.isAdding); break;
@@ -1083,6 +1084,47 @@ function getAllQuestions(numQuestions, mode, quizTypeStr, customRange, rangeStar
     if (allWordsData.length < 5) return { error: "資料庫單字不足", totalQuestions: 0 }; 
     
     let pool = [];
+
+    if (customRange === 'favorites') {
+        if (!username || username === 'Guest' || username === '訪客') {
+            return { error: "請先登入帳號才能測驗不熟單字！", totalQuestions: 0 };
+        }
+        const favSheet = ss.getSheetByName(FAVORITES_SHEET_NAME);
+        if (!favSheet || favSheet.getLastRow() < 2) {
+            return { error: "目前尚未收藏任何不熟單字！", totalQuestions: 0 };
+        }
+        const wordLookup = {};
+        allWordsData.forEach(row => {
+            const key = getPureWordBackend(row[0]).toLowerCase();
+            if (key && !wordLookup[key]) wordLookup[key] = row;
+        });
+        const favData = favSheet.getRange(2, 1, favSheet.getLastRow() - 1, 3).getValues();
+        const seenFav = new Set();
+        favData.forEach(fRow => {
+            if (String(fRow[0]) !== String(username)) return;
+            const rawFavWord = String(fRow[1] || '').trim();
+            const pureFav = getPureWordBackend(rawFavWord);
+            const normKey = pureFav.toLowerCase();
+            if (!normKey || seenFav.has(normKey)) return;
+            seenFav.add(normKey);
+
+            const matched = wordLookup[normKey];
+            const rawFavMeaning = String(fRow[2] || '').trim();
+            if (matched) {
+                const useMeaning = !isPlaceholderMeaningBackend(rawFavMeaning) ? rawFavMeaning : matched[1];
+                pool.push([matched[0], useMeaning, matched[2] ? matched[2].toString() : "1"]);
+            } else if (rawFavMeaning && !isPlaceholderMeaningBackend(rawFavMeaning)) {
+                pool.push([rawFavWord, rawFavMeaning, "1"]);
+            } else {
+                const lookedUp = lookupRealMeaningBackend(rawFavWord, {});
+                pool.push([rawFavWord, lookedUp || rawFavMeaning || "自訂單字", "1"]);
+            }
+        });
+        if (pool.length === 0) return { error: "目前尚未收藏任何不熟單字！", totalQuestions: 0 };
+        let finalFavCount = Math.min(reqCount, pool.length);
+        let finalFavQuizWords = getRandomElements(pool, finalFavCount);
+        return buildQuizResponse(finalFavQuizWords, allWordsData, qTypeNormalized);
+    }
     
     allWordsData.forEach(row => {
         let lvl = row[2] ? row[2].toString() : "1";
@@ -1441,6 +1483,33 @@ function getIncorrectQuestions(username) {
         return { question: row[1], correctAnswer: row[3], stage: parseInt(row[6]) || 0, nextReview: nextDate, isDue: nextDate <= now }; 
     }); 
     return { success: true, questions: questions.reverse() }; 
+}
+
+function removeIncorrectQuestion(username, questionText) {
+    const cleanTarget = String(questionText || '').trim();
+    if (!username || !cleanTarget) return { success: false, message: '缺少必要參數' };
+    const targetPureLower = getPureWordBackend(cleanTarget).toLowerCase();
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(10000);
+        migrateLegacyIncorrectSheet(username, true);
+        const sheet = getOrCreateIncorrectWordsSheet();
+        if (!sheet || sheet.getLastRow() < 2) return { success: true };
+        const data = sheet.getDataRange().getValues();
+        for (let i = data.length - 1; i >= 1; i--) {
+            if (String(data[i][0]) !== String(username)) continue;
+            const rowQ = String(data[i][1] || '').trim();
+            const rowPureLower = getPureWordBackend(rowQ).toLowerCase();
+            if (rowQ === cleanTarget || (targetPureLower && rowPureLower === targetPureLower)) {
+                sheet.deleteRow(i + 1);
+            }
+        }
+        return { success: true };
+    } catch (e) {
+        return { success: false, message: e.toString() };
+    } finally {
+        lock.releaseLock();
+    }
 }
 
 function getLeaderboardData() { 
