@@ -68,7 +68,7 @@
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        html, body { overflow-x: hidden; max-width: 100%; }
+        html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
         body { font-family: 'Inter', 'Noto Sans TC', sans-serif; background-color: var(--bg-color); color: var(--text-main); display: flex; flex-direction: column; min-height: 100vh; touch-action: manipulation; transition: background-color 0.3s, color 0.3s;}
 
         #splashScreen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--bg-color); background-image: radial-gradient(circle at center, rgba(0, 102, 255, 0.08) 0%, transparent 60%); z-index: 999999; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: opacity 0.35s, visibility 0.35s; }
@@ -394,7 +394,7 @@
             .nav-right-group { margin-left: auto; }
             .season-nav-container { order: 3; width: 100%; flex-wrap: wrap; margin-top: 12px; justify-content: center; gap: 8px; }
             .season-nav-banner, .gsat-countdown-pill { font-size: 0.85em; padding: 6px 12px; width: 100%; text-align: center; }
-            .main-content { padding: 25px 15px 100px 15px; overflow-x: hidden; }
+            .main-content { padding: 25px 15px 100px 15px; overflow-x: hidden; overflow-x: clip; }
             .flex-row { flex-direction: column; gap: 10px; }
             .vocab-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
             .vocab-cat-btn { padding: 15px 5px; font-size: 0.9em; }
@@ -790,11 +790,101 @@
         .quota-stat-label { font-size: 0.78em; color: var(--text-muted); font-weight: 600; margin-bottom: 4px; }
         .quota-stat-val { font-size: 1.05em; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; }
 
+        /* --- SETUP CHECK-IN STATUS BAR --- */
+        .setup-status-bar {
+            display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+            background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px;
+            padding: 13px 16px; margin-bottom: 18px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        }
+        .setup-status-progress-col { flex: 1; min-width: 190px; }
+        .setup-status-top-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+            font-size: 0.9em; font-weight: 700; color: var(--text-main); margin-bottom: 7px;
+        }
+        .setup-status-done-badge {
+            display: inline-flex; align-items: center; gap: 4px; font-size: 0.78em; font-weight: 800;
+            color: #059669; background: rgba(16, 185, 129, 0.14); padding: 2px 9px; border-radius: 99px;
+        }
+        body.dark-mode .setup-status-done-badge { color: #34d399; background: rgba(16, 185, 129, 0.2); }
+        .setup-status-track {
+            width: 100%; height: 6px; border-radius: 99px; background: var(--border-color); overflow: hidden;
+        }
+        .setup-status-fill {
+            height: 100%; border-radius: 99px; background: var(--primary-color); transition: width 0.3s ease;
+        }
+        .setup-status-fill.done { background: #10b981; }
+        .setup-status-meta-row {
+            display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0;
+        }
+        .setup-streak-pill {
+            display: inline-flex; align-items: center; gap: 5px; font-size: 0.88em; font-weight: 800;
+            color: #ea580c; background: rgba(249, 115, 22, 0.12); padding: 6px 11px; border-radius: 99px;
+            font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; border: none; font-family: inherit;
+        }
+        body.dark-mode .setup-streak-pill { color: #fb923c; background: rgba(249, 115, 22, 0.18); }
+        .setup-review-pill-btn {
+            display: inline-flex; align-items: center; gap: 6px; font-size: 0.88em; font-weight: 800;
+            color: var(--primary-color); background: rgba(0, 102, 255, 0.1); border: 1px solid rgba(0, 102, 255, 0.22);
+            padding: 6px 12px; border-radius: 99px; cursor: pointer; white-space: nowrap;
+            font-variant-numeric: tabular-nums; font-family: inherit; transition: background-color 0.18s;
+        }
+        .setup-review-pill-btn:hover { background: rgba(0, 102, 255, 0.16); }
+        .setup-review-pill-btn.has-due {
+            color: #dc2626; background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.28);
+        }
+        body.dark-mode .setup-review-pill-btn.has-due { color: #f87171; background: rgba(239, 68, 68, 0.18); }
+
+        /* --- QUIZ PROGRESS BAR, FAV BUTTON & RESULT ACTIONS --- */
+        .quiz-progress-track {
+            width: 100%; height: 4px; background: var(--border-color); border-radius: 99px;
+            overflow: hidden; margin: -6px 0 18px 0;
+        }
+        .quiz-progress-fill {
+            height: 100%; width: 0%; background: var(--primary-color); border-radius: 99px;
+            transition: width 0.25s ease;
+        }
+        .quiz-fav-btn {
+            position: absolute; top: 12px; right: 12px; background: transparent; border: none;
+            padding: 7px; border-radius: 50%; cursor: pointer; color: #94a3b8;
+            display: inline-flex; align-items: center; justify-content: center;
+            transition: color 0.18s, transform 0.18s, background-color 0.18s;
+        }
+        .quiz-fav-btn:hover { background: rgba(148, 163, 184, 0.14); transform: scale(1.06); }
+        .quiz-fav-btn.is-fav { color: #ef4444; }
+        .result-action-row {
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px;
+        }
+        .result-action-btn {
+            display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px;
+            border-radius: 99px; border: 1px solid var(--border-color); background: var(--bg-color);
+            color: var(--text-muted); font-size: 0.82em; font-weight: 700; cursor: pointer;
+            font-family: inherit; transition: border-color 0.18s, color 0.18s, background-color 0.18s;
+        }
+        .result-action-btn:hover { border-color: var(--primary-color); color: var(--primary-color); }
+        .result-action-btn.is-fav { color: #ef4444; border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.08); }
+
         /* --- VOCAB LETTER TOOLBAR & LIST VIEW --- */
         .vb-toolbar {
-            display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 14px;
+            display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 14px;
         }
-        .vb-toolbar .btn { width: auto; margin: 0; padding: 9px 14px; font-size: 0.9em; }
+        .vb-toolbar .btn { width: auto; margin: 0; padding: 9px 13px; font-size: 0.88em; }
+        .vb-toolbar .btn.active-filter {
+            background: rgba(0, 102, 255, 0.12); color: var(--primary-color); border-color: var(--primary-color);
+        }
+        .vocab-search-list {
+            max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; text-align: left; margin-top: 8px;
+        }
+        .vocab-search-item {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-color);
+            background: var(--bg-color); cursor: pointer; transition: border-color 0.18s;
+        }
+        .vocab-search-item:hover { border-color: var(--primary-color); }
+        .vocab-search-lvl {
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 0.72em; font-weight: 800; padding: 2px 7px; border-radius: 99px;
+            background: rgba(0, 102, 255, 0.12); color: var(--primary-color); flex-shrink: 0;
+        }
         .vb-list-wrap { max-height: 460px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
         .vb-list-item {
             display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -1261,6 +1351,9 @@
             </div>
             <p class="subtitle">選擇挑戰模式與範圍，模式越難獲得的經驗值越豐富！</p>
 
+            <!-- 今日打卡狀態列 -->
+            <div id="setupStatusBar" class="setup-status-bar" style="display:none;"></div>
+
             <!-- Hidden native selects preserved for 100% compatibility with existing JS -->
             <select id="quizModeSelect" style="display:none;" onchange="syncSetupUIFromSelects()">
                 <option value="1">1. 經典模式 (英中互譯混出)</option>
@@ -1470,7 +1563,8 @@
 
         <div id="quizView" class="view-section view-container" style="max-width: 700px;">
             <div class="quiz-header"><div id="quizInstruction" style="font-weight: 700; color: var(--primary-color);"></div><div style="font-weight: 600; color: var(--text-muted);"><span id="currentQNum"></span> / <span id="totalQNum"></span></div></div>
-            <div class="question-card"><div id="meaningDisplay">載入中...</div></div>
+            <div class="quiz-progress-track"><div id="quizProgressFill" class="quiz-progress-fill" style="width: 0%;"></div></div>
+            <div class="question-card"><button type="button" id="quizFavBtn" class="quiz-fav-btn" title="收藏至不熟單字" onclick="toggleFavInQuiz()" style="display:none;"></button><div id="meaningDisplay">載入中...</div></div>
             <div id="optionsContainer"></div>
             <div id="spellVisualArea" class="spell-input-area" style="display:none; position: relative;" onclick="focusTypingInput(event)"><div id="spellVisual" class="spell-visual-text"></div><input type="text" id="typingInput" style="position: absolute; opacity: 0; width: 100%; height: 100%; left: 0; top: 0; z-index: -1;" oninput="updateSpellVisual()" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-gramm="false" inputmode="email"></div>
             <div class="flex-row" style="margin-top: 30px;" id="navButtonsArea"><button id="prevButton" class="btn btn-secondary" style="flex: 1;" onclick="changeQuestion(-1)" disabled>上一題</button><button id="nextButton" class="btn btn-primary" style="flex: 1;" onclick="handleNextQuestion()">下一題</button></div>
@@ -1538,10 +1632,16 @@
             <div id="vocabNavArea" style="display:none;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 15px;"><h3 id="vocabListTitle" style="margin:0; color: var(--primary-color);"></h3><button class="btn btn-secondary" style="width:auto; padding: 6px 12px; margin:0;" onclick="backToVocabHome()">返回目錄</button></div><div id="azGrid" class="az-grid"></div></div>
             <div id="vocabFlashcardArea" style="display:none; margin-top:20px;">
                 <div class="vb-toolbar">
-                    <button type="button" class="btn btn-secondary" id="vbModeToggleBtn" onclick="toggleVocabListMode()">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
-                        <span>清單總覽</span>
-                    </button>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <button type="button" class="btn btn-secondary" id="vbModeToggleBtn" onclick="toggleVocabListMode()">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                            <span>清單總覽</span>
+                        </button>
+                        <button type="button" class="btn btn-secondary" id="vbUnviewedToggleBtn" onclick="toggleVocabUnviewedFilter()">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                            <span>只看未看過</span>
+                        </button>
+                    </div>
                     <button type="button" class="btn btn-primary" id="vbQuizLetterBtn" onclick="startLetterQuiz()">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                         <span>測驗本字母</span>
@@ -2150,7 +2250,7 @@
             quiz: { data: [], currentIndex: 0, answers: {}, total: 0, isReviewMode: false, timer: null, isSubmitting: false, spellTemplate: [] },
             exam: { data: null, timer: null, endTime: 0, answers: {} },
             review: { cards: [], currentIndex: 0, isFlashcardMode: true },
-            vocab: { level: 0, list: [], letterList: [], cardIndex: 0, favorites: new Set(), cache: [], viewed: new Set(), viewedToday: new Set() },
+            vocab: { level: 0, list: [], letterList: [], fullLetterList: [], onlyUnviewed: false, cardIndex: 0, favorites: new Set(), cache: [], viewed: new Set(), viewedToday: new Set() },
             sys: { leaderboard: [], teamLeaderboard: [], isDarkMode: localStorage.getItem('darkMode') === 'true', currentTeam: null },
             chat: { history: [], replyingTo: null, contextMsgId: null, isSyncing: false }
         };
@@ -2620,6 +2720,9 @@
             const targetView = document.getElementById(viewId); if (targetView) { targetView.classList.add('active'); }
             if (viewId === 'analyticsView' && typeof renderRadarChart === 'function') { renderRadarChart(); }
             if (viewId === 'profileView' && typeof renderProfileQuotaCard === 'function') { renderProfileQuotaCard(AppState.profile.cache); }
+            if (viewId === 'setupView' && typeof renderSetupStatusBar === 'function') { renderSetupStatusBar(); }
+            if (viewId === 'teamView' && typeof ensureLeaderboardLoaded === 'function') { ensureLeaderboardLoaded(); }
+            if (viewId === 'leaderboardView' && (!AppState.sys.leaderboard || AppState.sys.leaderboard.length === 0) && typeof loadLeaderboardData === 'function') { loadLeaderboardData(); }
             
             if (viewId === 'pricingView') {
                 const user = AppState && AppState.auth ? AppState.auth.user : localStorage.getItem('user');
@@ -2888,23 +2991,12 @@
 
                 const profPromise = apiCall('getProfileData', { username: AppState.auth.user });
 
-                // 排行榜、錯題本、收藏單字一律改為背景非同步更新，不卡首頁開啟
-                apiCall('getLeaderboardData').then(res => {
-                    if (res && res.success && res.data) {
-                        AppState.sys.leaderboard = res.data;
-                        AppState.sys.teamLeaderboard = res.teamData || [];
-                        if (AppState.sys.currentTeam && typeof window.renderTeamMembersStats === 'function') {
-                            window.renderTeamMembersStats();
-                        }
-                        if (document.getElementById('leaderboardView')?.classList.contains('active')) {
-                            renderRank();
-                        }
-                    }
-                });
+                // 錯題本與收藏單字改為背景非同步更新，不卡首頁開啟（排行榜改為進入排行榜或戰隊頁面時按需載入）
                 apiCall('getIncorrectQuestions', { username: AppState.auth.user }).then(res => {
                     if (res && res.success && res.questions) {
                         AppState.review.cards = res.questions;
                         try { localStorage.setItem('offlineIncorrect', JSON.stringify(res.questions)); } catch(e) {}
+                        if (typeof renderSetupStatusBar === 'function') renderSetupStatusBar();
                         if (document.getElementById('reviewPage')?.classList.contains('active')) {
                             setupReviewUI();
                         }
@@ -3082,6 +3174,72 @@
             return `VN-${p1}-${p2}`;
         }
 
+        function ensureLeaderboardLoaded() {
+            if (!navigator.onLine) return;
+            if (AppState.sys.leaderboard && AppState.sys.leaderboard.length > 0) return;
+            if (window._loadingLeaderboardOnDemand) return;
+            window._loadingLeaderboardOnDemand = true;
+            apiCall('getLeaderboardData').then(res => {
+                window._loadingLeaderboardOnDemand = false;
+                if (res && res.success && res.data) {
+                    AppState.sys.leaderboard = res.data;
+                    AppState.sys.teamLeaderboard = res.teamData || [];
+                    if (AppState.sys.currentTeam && typeof window.renderTeamMembersStats === 'function') {
+                        window.renderTeamMembersStats();
+                    }
+                    if (document.getElementById('leaderboardView')?.classList.contains('active')) {
+                        renderRank();
+                    }
+                }
+            }).catch(() => { window._loadingLeaderboardOnDemand = false; });
+        }
+
+        function renderSetupStatusBar() {
+            const bar = document.getElementById('setupStatusBar');
+            if (!bar) return;
+            const isGuest = localStorage.getItem('currentUser') === 'Guest' || !AppState.auth.user || AppState.auth.user === '訪客';
+            if (isGuest) {
+                bar.style.display = 'none';
+                return;
+            }
+            const prof = AppState.profile.cache || {};
+            const localStats = QuotaManager.getStats();
+            let backendToday = (typeof prof.todayAnswered === 'number') ? prof.todayAnswered : 0;
+            if (!backendToday && prof.activityLog) {
+                try {
+                    const logObj = JSON.parse(prof.activityLog);
+                    const todayKey = '_q_' + new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
+                    backendToday = parseInt(logObj[todayKey], 10) || 0;
+                } catch(e) {}
+            }
+            const todayCount = Math.max(backendToday, localStats.quiz || 0);
+            const pct = Math.min(100, Math.round((todayCount / 10) * 100));
+            const isDone = todayCount >= 10;
+            const streakDays = parseInt(prof.checkInDays, 10) || 0;
+            const dueCount = Array.isArray(AppState.review.cards) ? AppState.review.cards.filter(q => q && q.isDue).length : 0;
+
+            bar.style.display = 'flex';
+            bar.innerHTML = `
+                <div class="setup-status-progress-col">
+                    <div class="setup-status-top-row">
+                        <span style="font-variant-numeric:tabular-nums;">今日作答：${todayCount} / 10 題</span>
+                        ${isDone ? `<span class="setup-status-done-badge">${uiIcon('check', 12)}<span>今日已達標</span></span>` : `<span style="font-size:0.78em; color:var(--text-muted); font-weight:600;">差 ${10 - todayCount} 題達標</span>`}
+                    </div>
+                    <div class="setup-status-track"><div class="setup-status-fill ${isDone ? 'done' : ''}" style="width:${pct}%;"></div></div>
+                </div>
+                <div class="setup-status-meta-row">
+                    <button type="button" class="setup-streak-pill" onclick="showView('streakView')" title="查看打卡紀錄">
+                        ${uiIcon('flame', 14)}
+                        <span>連續 ${streakDays} 天</span>
+                    </button>
+                    <button type="button" class="setup-review-pill-btn ${dueCount > 0 ? 'has-due' : ''}" onclick="handleCoreNav('reviewPage')" title="前往錯題記憶">
+                        ${uiIcon('brain', 14)}
+                        <span>待複習 ${dueCount} 題</span>
+                    </button>
+                </div>
+            `;
+        }
+
         function renderProfileQuotaCard(prof) {
             const qQuiz = document.getElementById('quotaQuizVal');
             const qTutor = document.getElementById('quotaTutorVal');
@@ -3240,6 +3398,7 @@
             const vcLevel = document.getElementById('vcLevelDisplay');
             if(vcLevel) vcLevel.textContent = String(level);
             renderProfileQuotaCard(resProf);
+            if (typeof renderSetupStatusBar === 'function') renderSetupStatusBar();
 
             const btnLineBind = document.getElementById('btnLineBind');
             if (btnLineBind) {
@@ -4349,6 +4508,73 @@
             } 
         }
 
+        function isWordFavorited(word) {
+            if (!word) return false;
+            if (AppState.vocab.favorites.has(word)) return true;
+            const pureLower = getPureWord(word).toLowerCase();
+            for (const f of AppState.vocab.favorites) {
+                if (getPureWord(f).toLowerCase() === pureLower) return true;
+            }
+            return false;
+        }
+
+        function toggleFavoriteWord(word, meaning) {
+            const isGuest = localStorage.getItem('currentUser') === 'Guest' || !AppState.auth.user || AppState.auth.user === '訪客';
+            if (isGuest) {
+                Swal.fire('權限不足', '收藏單字功能僅開放給註冊會員，請先註冊或登入！', 'warning');
+                return null;
+            }
+            const pureLower = getPureWord(word).toLowerCase();
+            let existingKey = null;
+            if (AppState.vocab.favorites.has(word)) {
+                existingKey = word;
+            } else {
+                for (const f of AppState.vocab.favorites) {
+                    if (getPureWord(f).toLowerCase() === pureLower) { existingKey = f; break; }
+                }
+            }
+            const isAdding = !existingKey;
+            const targetKey = existingKey || word;
+            if (isAdding) {
+                AppState.vocab.favorites.add(targetKey);
+            } else {
+                AppState.vocab.favorites.delete(targetKey);
+            }
+            apiCall('toggleFavorite', { username: AppState.auth.user, word: targetKey, meaning: meaning || '', isAdding: isAdding });
+            return isAdding;
+        }
+
+        function showAiDictPopup(rawWord) {
+            if (!navigator.onLine) return Swal.fire('離線中', 'AI 解析需要網路連線。', 'error');
+            const isGuest = localStorage.getItem('currentUser') === 'Guest' || !AppState.auth.user || AppState.auth.user === '訪客';
+            if (isGuest) return Swal.fire('權限不足', 'AI 解析僅開放給註冊會員，請先註冊或登入！', 'warning');
+            const pureWord = getPureWord(rawWord);
+            if (!pureWord) return;
+            showLoading(`AI 深度解析「${pureWord}」中...`);
+            apiCall('aiDictionary', { username: AppState.auth.user, word: pureWord }).then(res => {
+                if (res && res.success && res.data) {
+                    const d = res.data;
+                    Swal.fire({
+                        title: escapeHTML(d.word || pureWord),
+                        html: `
+                            <div style="text-align:left; font-size:0.94em; line-height:1.65; color:var(--text-main);">
+                                <div style="margin-bottom:10px;"><strong style="display:inline-flex;align-items:center;gap:6px;color:var(--primary-color);">${uiIcon('book', 15)}詞性與核心字義：</strong><br>${escapeHTML(d.primary || '無')}</div>
+                                <div style="margin-bottom:10px;"><strong style="display:inline-flex;align-items:center;gap:6px;color:#10b981;">${uiIcon('refresh', 15)}衍生用法：</strong><br>${escapeHTML(d.derived || '無')}</div>
+                                <div style="margin-bottom:10px;"><strong style="display:inline-flex;align-items:center;gap:6px;color:#8b5cf6;">${uiIcon('edit', 15)}精選例句：</strong><br>${escapeHTML(d.example || '無')}</div>
+                                <div><strong style="display:inline-flex;align-items:center;gap:6px;color:var(--danger-color);">${uiIcon('alertTriangle', 15)}形近易混淆字：</strong><br>${escapeHTML(d.confused || '無')}</div>
+                                ${res.cached ? `<div style="text-align:right; font-size:0.78em; color:var(--text-muted); margin-top:10px; display:flex; align-items:center; justify-content:flex-end; gap:4px;">${uiIcon('zap', 12, 'color:#f59e0b;')}快取讀取</div>` : ''}
+                            </div>
+                        `,
+                        confirmButtonText: '知道了',
+                        background: 'var(--card-bg)',
+                        color: 'var(--text-main)'
+                    });
+                } else {
+                    Swal.fire('解析失敗', (res && res.message) ? res.message : '無法取得 AI 解析，請稍後再試。', 'error');
+                }
+            });
+        }
+
         function processSubmit() { 
             if (AppState.quiz.isSubmitting) return; 
             AppState.quiz.isSubmitting = true;
@@ -4371,9 +4597,41 @@
                     
                     if (isCorr) { correctCount++; let base = parseInt(q.level) || 1; let bonus = q.qType === 'listen' ? 2 : (q.qType === 'spell' ? 5 : 0); gainedXP += (base + bonus); } 
                     submitData.push({ questionId: q.id, qType: q.qType, level: q.level, questionText: q.qType === 'listen' ? '(純聽力題)' : q.questionText, userAnswer: displayUAns, correctAnswer: q.correctAnswer, correctWord: q.correctWord, correctMeaning: q.correctMeaning, isCorrect: isCorr }); 
-                    const safeEnWord = getPureWord(q.correctWord).replace(/'/g, "\\'"); 
-                    const displayTitle = q.qType === 'listen' ? `<span style="display:inline-flex;align-items:center;gap:6px;">${uiIcon('headphones', 15, 'color:var(--primary-color);')}聽力題：<span style="color:var(--primary-color);">${q.correctWord}</span></span> <button onclick="speakWord('${safeEnWord}')" style="background:none;border:none;cursor:pointer;color:var(--primary-color);vertical-align:middle;padding:2px 5px;display:inline-flex;align-items:center;" title="重新聽一次">${uiIcon('volume', 16)}</button>` : q.questionText; 
-                    detailDiv.innerHTML += `<div style="padding: 15px; border-bottom: 1px solid var(--border-color); margin-bottom: 10px; background: var(--card-bg); border-radius: 10px;"><h4 style="margin-bottom: 8px; color: var(--text-main); line-height: 1.4; display:flex; align-items:center; flex-wrap:wrap; gap:6px;"><span>${i+1}. ${displayTitle}</span><span style="color:${isCorr?'#10b981':'#ef4444'}; display:inline-flex; align-items:center;">${isCorr ? uiIcon('check', 16) : uiIcon('x', 16)}</span></h4><p style="font-size: 0.9em; color: var(--text-muted);">正解: <strong style="color:var(--text-main);">${q.correctAnswer}</strong> ${!isCorr && displayUAns ? ` | 你答: <span style="color:#ef4444;">${displayUAns}</span>` : ''}</p></div>`; 
+
+                    const pureEnWord = getPureWord(q.correctWord);
+                    const isFav = isWordFavorited(q.correctWord);
+                    const displayTitle = q.qType === 'listen'
+                        ? `<span style="display:inline-flex;align-items:center;gap:6px;">${uiIcon('headphones', 15, 'color:var(--primary-color);')}聽力題：<span style="color:var(--primary-color);">${escapeHTML(q.correctWord)}</span></span>`
+                        : escapeHTML(q.questionText);
+
+                    const card = document.createElement('div');
+                    card.style.cssText = 'padding: 15px; border-bottom: 1px solid var(--border-color); margin-bottom: 10px; background: var(--card-bg); border-radius: 12px; border: 1px solid var(--border-color);';
+                    card.innerHTML = `
+                        <h4 style="margin-bottom: 8px; color: var(--text-main); line-height: 1.4; display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+                            <span>${i + 1}. ${displayTitle}</span>
+                            <span style="color:${isCorr ? '#10b981' : '#ef4444'}; display:inline-flex; align-items:center;">${isCorr ? uiIcon('check', 16) : uiIcon('x', 16)}</span>
+                        </h4>
+                        <p style="font-size: 0.9em; color: var(--text-muted); margin-bottom: 0;">正解: <strong style="color:var(--text-main);">${escapeHTML(q.correctAnswer)}</strong>${!isCorr && displayUAns ? ` | 你答: <span style="color:#ef4444;">${escapeHTML(displayUAns)}</span>` : ''}</p>
+                        <div class="result-action-row">
+                            <button type="button" class="result-action-btn res-speak-btn" data-word="${escapeHTML(pureEnWord)}">${uiIcon('volume', 14)}<span>發音</span></button>
+                            <button type="button" class="result-action-btn res-fav-btn ${isFav ? 'is-fav' : ''}" data-word="${escapeHTML(q.correctWord)}" data-meaning="${escapeHTML(q.correctMeaning || '')}">${isFav ? uiIcon('heartFilled', 14) : uiIcon('heart', 14)}<span>${isFav ? '已收藏' : '收藏'}</span></button>
+                            <button type="button" class="result-action-btn res-ai-btn" data-word="${escapeHTML(pureEnWord)}">${uiIcon('sparkles', 14)}<span>AI 解析</span></button>
+                        </div>
+                    `;
+                    const spkBtn = card.querySelector('.res-speak-btn');
+                    if (spkBtn) spkBtn.addEventListener('click', () => speakWord(spkBtn.dataset.word));
+                    const favBtn = card.querySelector('.res-fav-btn');
+                    if (favBtn) {
+                        favBtn.addEventListener('click', () => {
+                            const added = toggleFavoriteWord(favBtn.dataset.word, favBtn.dataset.meaning);
+                            if (added === null) return;
+                            favBtn.classList.toggle('is-fav', added);
+                            favBtn.innerHTML = `${added ? uiIcon('heartFilled', 14) : uiIcon('heart', 14)}<span>${added ? '已收藏' : '收藏'}</span>`;
+                        });
+                    }
+                    const aiBtn = card.querySelector('.res-ai-btn');
+                    if (aiBtn) aiBtn.addEventListener('click', () => showAiDictPopup(aiBtn.dataset.word));
+                    detailDiv.appendChild(card);
                 }); 
                 
                 let hasBonus = false; if (correctCount === AppState.quiz.total && AppState.quiz.total >= 10 && !AppState.quiz.isReviewMode) { hasBonus = true; } 
@@ -4393,12 +4651,15 @@
                 }
                 
                 if (AppState.auth.user !== '訪客' && AppState.profile.cache) {
+                    AppState.profile.cache.todayAnswered = (parseInt(AppState.profile.cache.todayAnswered, 10) || 0) + AppState.quiz.total;
                     if (!AppState.quiz.isReviewMode) {
                         let oldAns = parseInt(AppState.profile.cache.totalAnswered) || 0; let oldCorr = parseInt(AppState.profile.cache.totalCorrect) || 0; let oldXP = parseInt(AppState.profile.cache.totalXP) || 0;
                         AppState.profile.cache.totalAnswered = oldAns + AppState.quiz.total; AppState.profile.cache.totalCorrect = oldCorr + correctCount;
                         let finalXP = gainedXP + (hasBonus ? 20 : 0); AppState.profile.cache.totalXP = oldXP + finalXP;
                         let log = {}; try { log = JSON.parse(AppState.profile.cache.activityLog || '{}'); } catch(e){} let todayStr = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Taipei'});
-                        log[todayStr] = (log[todayStr] || 0) + finalXP; AppState.profile.cache.activityLog = JSON.stringify(log);
+                        log[todayStr] = (log[todayStr] || 0) + finalXP;
+                        log['_q_' + todayStr] = (parseInt(log['_q_' + todayStr], 10) || 0) + AppState.quiz.total;
+                        AppState.profile.cache.activityLog = JSON.stringify(log);
                         if(AppState.profile.cache.totalAnswered > 0) { AppState.profile.cache.correctRate = ((AppState.profile.cache.totalCorrect / AppState.profile.cache.totalAnswered) * 100).toFixed(2) + '%'; }
                     }
                     renderGlobalProfile(AppState.profile.cache); 
@@ -4472,7 +4733,29 @@
         document.addEventListener('keydown', (e) => {
             if (e.ctrlKey && e.key === 'p') { if (document.getElementById('vocabBookView').classList.contains('active') || document.getElementById('reviewPage').classList.contains('active')) { e.preventDefault(); window.print(); } }
             if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
-            if (document.getElementById('vocabBookView').classList.contains('active') && document.getElementById('vocabFlashcardArea').style.display === 'block') { if (e.code === 'Space') { e.preventDefault(); document.getElementById('vbContainer').classList.toggle('flipped'); } else if (e.code === 'ArrowLeft') { if (!document.getElementById('vbPrev').disabled) document.getElementById('vbPrev').click(); } else if (e.code === 'ArrowRight') { if (!document.getElementById('vbNext').disabled) document.getElementById('vbNext').click(); } }
+            if (document.querySelector('.swal2-container')) return;
+            if (document.getElementById('quizView')?.classList.contains('active') && AppState.quiz.data && AppState.quiz.data.length > 0) {
+                const q = AppState.quiz.data[AppState.quiz.currentIndex];
+                if (q && q.qType !== 'spell') {
+                    if (['1', '2', '3', '4'].includes(e.key)) {
+                        const optBtns = document.querySelectorAll('#optionsContainer .option-btn');
+                        const targetBtn = optBtns[parseInt(e.key, 10) - 1];
+                        if (targetBtn) { e.preventDefault(); targetBtn.click(); }
+                        return;
+                    }
+                    if (e.key === 'Enter' || e.code === 'Space') {
+                        e.preventDefault();
+                        handleNextQuestion();
+                        return;
+                    }
+                    if (e.key === 'r' || e.key === 'R') {
+                        e.preventDefault();
+                        playCurrentWordAudio(false);
+                        return;
+                    }
+                }
+            }
+            if (document.getElementById('vocabBookView').classList.contains('active') && document.getElementById('vocabFlashcardArea').style.display === 'block') { if (e.code === 'Space') { e.preventDefault(); const vc = document.getElementById('vbContainer'); if (vc) vc.classList.toggle('flipped'); } else if (e.code === 'ArrowLeft') { if (!document.getElementById('vbPrev').disabled) document.getElementById('vbPrev').click(); } else if (e.code === 'ArrowRight') { if (!document.getElementById('vbNext').disabled) document.getElementById('vbNext').click(); } }
             if (document.getElementById('reviewPage').classList.contains('active') && document.getElementById('flashcardModeContainer').style.display === 'block') { if (e.code === 'Space') { e.preventDefault(); const fc = document.getElementById('fcContainer'); if (fc) fc.classList.toggle('flipped'); } else if (e.code === 'ArrowLeft') { if (!document.getElementById('fcPrev').disabled) document.getElementById('fcPrev').click(); } else if (e.code === 'ArrowRight') { if (!document.getElementById('fcNext').disabled) document.getElementById('fcNext').click(); } }
         });
 
@@ -4483,7 +4766,72 @@
         function focusTypingInput(e) { const input = document.getElementById('typingInput'); input.focus(); setTimeout(() => { const len = input.value.length; input.setSelectionRange(len, len); updateSpellVisual(); }, 10); }
         function setSpellCursor(index, event) { if (event) { event.preventDefault(); event.stopPropagation(); } const input = document.getElementById('typingInput'); input.focus(); setTimeout(() => { input.setSelectionRange(index, index); updateSpellVisual(); }, 10); }
         function getSpellAnswer() { return document.getElementById('typingInput').value.trim(); }
-        function renderQuestion(index) { document.getElementById('nextButton').disabled = false; clearTimeout(AppState.quiz.timer); AppState.quiz.currentIndex = index; const q = AppState.quiz.data[index]; document.getElementById('currentQNum').textContent = index + 1; document.getElementById('quizInstruction').textContent = (AppState.quiz.isReviewMode ? `記憶覆測：` : '') + q.instruction; const meaningDisplay = document.getElementById('meaningDisplay'); const optContainer = document.getElementById('optionsContainer'); const spellArea = document.getElementById('spellVisualArea'); const typingInput = document.getElementById('typingInput'); optContainer.style.display = 'none'; spellArea.style.display = 'none'; meaningDisplay.style.display = 'block'; if (q.qType === 'listen') { meaningDisplay.innerHTML = `<div style="display: flex; justify-content: center; align-items: center; gap: 20px; margin-bottom: 10px;"><div class="audio-only-btn" onclick="playCurrentWordAudio(false)" style="margin-bottom: 0; width: 120px; height: 120px; color: var(--primary-color);">${uiIcon('headphones', 42)}<span style="font-size:0.28em; margin-top:8px; color:var(--text-muted); font-weight:700;">正常語速</span></div><div class="audio-only-btn" onclick="playCurrentWordAudio(true)" style="margin-bottom: 0; width: 92px; height: 92px; font-size: 2em; border-color: var(--secondary-color); color: var(--secondary-color);">${uiIcon('gauge', 30)}<span style="font-size:0.34em; margin-top:6px; color:var(--text-muted); font-weight:700;">慢速播放</span></div></div>`; setTimeout(() => playCurrentWordAudio(false), 400); optContainer.style.display = 'block'; renderOptionsUI(q, optContainer); } else if (q.qType === 'spell') { meaningDisplay.textContent = q.questionText; spellArea.style.display = 'flex'; initSpellTemplate(q.correctWord); typingInput.value = AppState.quiz.answers[q.id] || ''; typingInput.maxLength = AppState.quiz.spellTemplate.filter(c => c === '_').length; updateSpellVisual(); setTimeout(() => { typingInput.focus(); const len = typingInput.value.length; typingInput.setSelectionRange(len, len); updateSpellVisual(); }, 100); typingInput.onkeydown = function(e) { if (e.key === 'Enter') { e.preventDefault(); handleNextQuestion(); } }; typingInput.onkeyup = updateSpellVisual; typingInput.onclick = updateSpellVisual; } else { meaningDisplay.textContent = q.questionText; optContainer.style.display = 'block'; renderOptionsUI(q, optContainer); } updateNavButtons(); }
+        function syncQuizFavButton(q) {
+            const favBtn = document.getElementById('quizFavBtn');
+            if (!favBtn) return;
+            const isGuest = localStorage.getItem('currentUser') === 'Guest' || !AppState.auth.user || AppState.auth.user === '訪客';
+            if (isGuest || !q || !q.correctWord) {
+                favBtn.style.display = 'none';
+                return;
+            }
+            const fav = isWordFavorited(q.correctWord);
+            favBtn.style.display = 'inline-flex';
+            favBtn.classList.toggle('is-fav', fav);
+            favBtn.innerHTML = fav ? uiIcon('heartFilled', 20) : uiIcon('heart', 20);
+            favBtn.title = fav ? '已收藏至不熟單字（點擊取消）' : '收藏至不熟單字';
+        }
+
+        function toggleFavInQuiz() {
+            const q = AppState.quiz.data[AppState.quiz.currentIndex];
+            if (!q || !q.correctWord) return;
+            const added = toggleFavoriteWord(q.correctWord, q.correctMeaning || '');
+            if (added === null) return;
+            syncQuizFavButton(q);
+        }
+
+        function renderQuestion(index) {
+            document.getElementById('nextButton').disabled = false;
+            clearTimeout(AppState.quiz.timer);
+            AppState.quiz.currentIndex = index;
+            const q = AppState.quiz.data[index];
+            document.getElementById('currentQNum').textContent = index + 1;
+            const progFill = document.getElementById('quizProgressFill');
+            if (progFill) {
+                const pct = Math.min(100, Math.round(((index + 1) / Math.max(1, AppState.quiz.total)) * 100));
+                progFill.style.width = `${pct}%`;
+            }
+            syncQuizFavButton(q);
+            document.getElementById('quizInstruction').textContent = (AppState.quiz.isReviewMode ? `記憶覆測：` : '') + q.instruction;
+            const meaningDisplay = document.getElementById('meaningDisplay');
+            const optContainer = document.getElementById('optionsContainer');
+            const spellArea = document.getElementById('spellVisualArea');
+            const typingInput = document.getElementById('typingInput');
+            optContainer.style.display = 'none';
+            spellArea.style.display = 'none';
+            meaningDisplay.style.display = 'block';
+            if (q.qType === 'listen') {
+                meaningDisplay.innerHTML = `<div style="display: flex; justify-content: center; align-items: center; gap: 20px; margin-bottom: 10px;"><div class="audio-only-btn" onclick="playCurrentWordAudio(false)" style="margin-bottom: 0; width: 120px; height: 120px; color: var(--primary-color);">${uiIcon('headphones', 42)}<span style="font-size:0.28em; margin-top:8px; color:var(--text-muted); font-weight:700;">正常語速</span></div><div class="audio-only-btn" onclick="playCurrentWordAudio(true)" style="margin-bottom: 0; width: 92px; height: 92px; font-size: 2em; border-color: var(--secondary-color); color: var(--secondary-color);">${uiIcon('gauge', 30)}<span style="font-size:0.34em; margin-top:6px; color:var(--text-muted); font-weight:700;">慢速播放</span></div></div>`;
+                setTimeout(() => playCurrentWordAudio(false), 400);
+                optContainer.style.display = 'block';
+                renderOptionsUI(q, optContainer);
+            } else if (q.qType === 'spell') {
+                meaningDisplay.textContent = q.questionText;
+                spellArea.style.display = 'flex';
+                initSpellTemplate(q.correctWord);
+                typingInput.value = AppState.quiz.answers[q.id] || '';
+                typingInput.maxLength = AppState.quiz.spellTemplate.filter(c => c === '_').length;
+                updateSpellVisual();
+                setTimeout(() => { typingInput.focus(); const len = typingInput.value.length; typingInput.setSelectionRange(len, len); updateSpellVisual(); }, 100);
+                typingInput.onkeydown = function(e) { if (e.key === 'Enter') { e.preventDefault(); handleNextQuestion(); } };
+                typingInput.onkeyup = updateSpellVisual;
+                typingInput.onclick = updateSpellVisual;
+            } else {
+                meaningDisplay.textContent = q.questionText;
+                optContainer.style.display = 'block';
+                renderOptionsUI(q, optContainer);
+            }
+            updateNavButtons();
+        }
         function renderOptionsUI(q, container) {
             container.innerHTML = '';
             if (!AppState.quiz.lockedQuestions) AppState.quiz.lockedQuestions = {};
@@ -4537,7 +4885,7 @@
         function changeQuestion(delta) { const q = AppState.quiz.data[AppState.quiz.currentIndex]; if (q.qType === 'spell') { AppState.quiz.answers[q.id] = getSpellAnswer(); } const newIdx = AppState.quiz.currentIndex + delta; if (newIdx >= 0 && newIdx < AppState.quiz.data.length) renderQuestion(newIdx); }
         function updateNavButtons() { const isLast = AppState.quiz.currentIndex === AppState.quiz.data.length - 1; document.getElementById('prevButton').disabled = AppState.quiz.currentIndex === 0; const nextBtn = document.getElementById('nextButton'); nextBtn.textContent = isLast ? '交卷送出' : '下一題'; nextBtn.className = isLast ? 'btn btn-success' : 'btn btn-primary'; }
         function submitQuiz() { document.getElementById('nextButton').disabled = true; const q = AppState.quiz.data[AppState.quiz.currentIndex]; if (q.qType === 'spell') AppState.quiz.answers[q.id] = getSpellAnswer(); const unans = AppState.quiz.data.length - Object.keys(AppState.quiz.answers).filter(k => AppState.quiz.answers[k].trim() !== '').length; if (unans > 0) { Swal.fire({ title: `還有 ${unans} 題未完整作答！`, text: '確定要提早交卷嗎？', icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444', confirmButtonText: '確定交卷', cancelButtonText: '繼續作答' }).then(r => { if(r.isConfirmed) { processSubmit(); } else { document.getElementById('nextButton').disabled = false; } }); } else { processSubmit(); } }
-        function loadVocabFavorites() { AppState.vocab.level = 0; AppState.vocab.isListMode = false; document.getElementById('vocabHomeGrid').style.display = 'none'; const renderFavs = (list) => { if (list.length === 0) { Swal.fire('空空如也', '目前還沒有收藏任何單字喔！', 'info'); backToVocabHome(); } else { AppState.vocab.letterList = list; AppState.vocab.cardIndex = 0; document.getElementById('vocabFlashcardArea').style.display = 'block'; document.getElementById('vbBackToAzBtn').style.display = 'inline-block'; document.getElementById('vbBackToAzBtn').textContent = '返回首頁'; syncVocabViewMode(); renderSingleVocabCard(); } }; if (AppState.vocab.cache && AppState.vocab.cache.length > 0) { renderFavs(AppState.vocab.cache); } else { document.getElementById('vocabLoading').style.display = 'block'; } if(!navigator.onLine) return document.getElementById('vocabLoading').style.display = 'none'; apiCall('getFavorites', { username: AppState.auth.user }).then(res => { document.getElementById('vocabLoading').style.display = 'none'; if (res.success) { AppState.vocab.favorites.clear(); res.words.forEach(w => AppState.vocab.favorites.add(w.word)); AppState.vocab.cache = res.words; if (document.getElementById('vocabFlashcardArea').style.display === 'none' && !document.getElementById('vocabHomeGrid').style.display.includes('grid')) { renderFavs(res.words); } } }); }
+        function loadVocabFavorites() { AppState.vocab.level = 0; AppState.vocab.isListMode = false; AppState.vocab.onlyUnviewed = false; document.getElementById('vocabHomeGrid').style.display = 'none'; const renderFavs = (list) => { if (list.length === 0) { Swal.fire('空空如也', '目前還沒有收藏任何單字喔！', 'info'); backToVocabHome(); } else { AppState.vocab.fullLetterList = list.slice(); AppState.vocab.letterList = list.slice(); AppState.vocab.cardIndex = 0; document.getElementById('vocabFlashcardArea').style.display = 'block'; document.getElementById('vbBackToAzBtn').style.display = 'inline-block'; document.getElementById('vbBackToAzBtn').textContent = '返回首頁'; syncVocabFilterButtonUI(); syncVocabViewMode(); renderSingleVocabCard(); } }; if (AppState.vocab.cache && AppState.vocab.cache.length > 0) { renderFavs(AppState.vocab.cache); } else { document.getElementById('vocabLoading').style.display = 'block'; } if(!navigator.onLine) return document.getElementById('vocabLoading').style.display = 'none'; apiCall('getFavorites', { username: AppState.auth.user }).then(res => { document.getElementById('vocabLoading').style.display = 'none'; if (res.success) { AppState.vocab.favorites.clear(); res.words.forEach(w => AppState.vocab.favorites.add(w.word)); AppState.vocab.cache = res.words; if (document.getElementById('vocabFlashcardArea').style.display === 'none' && !document.getElementById('vocabHomeGrid').style.display.includes('grid')) { renderFavs(res.words); } } }); }
         function backToVocabHome() { renderVocabLevels(); document.getElementById('vocabHomeGrid').style.display = 'grid'; document.getElementById('vocabNavArea').style.display = 'none'; document.getElementById('vocabFlashcardArea').style.display = 'none'; }
         function backToAzGrid() { if (AppState.vocab.level === 0) backToVocabHome(); else { document.getElementById('vocabFlashcardArea').style.display = 'none'; document.getElementById('vocabNavArea').style.display = 'block'; } }
         function loadVocabLevel(level) { AppState.vocab.level = level; document.getElementById('vocabHomeGrid').style.display = 'none'; document.getElementById('vocabLoading').style.display = 'block'; apiCall('getVocabByLevel', { level }).then(res => { document.getElementById('vocabLoading').style.display = 'none'; if (res.success && res.words.length > 0) { AppState.vocab.list = res.words; syncCurrentLevelStats(); renderAzGrid(level); } else { Swal.fire('讀取失敗', '此級別尚無單字', 'error'); backToVocabHome(); } }); }
@@ -4671,14 +5019,62 @@
                 azGrid.appendChild(btn); 
             } 
         }
+        function isVocabWordViewed(word) {
+            const pure = getPureWord(word);
+            if (!pure) return false;
+            if (AppState.vocab.viewed.has(pure)) return true;
+            const pureLower = pure.toLowerCase();
+            for (const v of AppState.vocab.viewed) {
+                if (getPureWord(v).toLowerCase() === pureLower) return true;
+            }
+            return false;
+        }
+        function syncVocabFilterButtonUI() {
+            const btn = document.getElementById('vbUnviewedToggleBtn');
+            if (!btn) return;
+            const active = !!AppState.vocab.onlyUnviewed;
+            btn.classList.toggle('active-filter', active);
+            btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg><span>${active ? '顯示全部' : '只看未看過'}</span>`;
+        }
+        function toggleVocabUnviewedFilter() {
+            const baseList = (AppState.vocab.fullLetterList && AppState.vocab.fullLetterList.length > 0)
+                ? AppState.vocab.fullLetterList
+                : (AppState.vocab.letterList || []);
+            if (!AppState.vocab.onlyUnviewed) {
+                const unviewedList = baseList.filter(w => !isVocabWordViewed(w.word));
+                if (unviewedList.length === 0) {
+                    Swal.fire({
+                        icon: 'info',
+                        title: '本區單字都看過囉！',
+                        text: '這個清單中的所有單字皆已瀏覽過，將維持顯示完整清單。',
+                        confirmButtonText: '太棒了',
+                        background: 'var(--card-bg)',
+                        color: 'var(--text-main)'
+                    });
+                    return;
+                }
+                AppState.vocab.onlyUnviewed = true;
+                AppState.vocab.letterList = unviewedList;
+            } else {
+                AppState.vocab.onlyUnviewed = false;
+                AppState.vocab.letterList = baseList.slice();
+            }
+            AppState.vocab.cardIndex = 0;
+            syncVocabFilterButtonUI();
+            syncVocabViewMode();
+            if (!AppState.vocab.isListMode) renderSingleVocabCard();
+        }
         function showLetterCards(letter) {
-            AppState.vocab.letterList = AppState.vocab.list.filter(w => w.firstLetter === letter);
+            AppState.vocab.fullLetterList = AppState.vocab.list.filter(w => w.firstLetter === letter);
+            AppState.vocab.letterList = AppState.vocab.fullLetterList.slice();
             AppState.vocab.cardIndex = 0;
             AppState.vocab.isListMode = false;
+            AppState.vocab.onlyUnviewed = false;
             document.getElementById('vocabNavArea').style.display = 'none';
             document.getElementById('vocabFlashcardArea').style.display = 'block';
             document.getElementById('vbBackToAzBtn').style.display = 'inline-block';
             document.getElementById('vbBackToAzBtn').textContent = '返回字母列表';
+            syncVocabFilterButtonUI();
             syncVocabViewMode();
             renderSingleVocabCard();
         }
@@ -4814,7 +5210,138 @@
             AppState.quiz.isReviewMode = false;
             processQuizData({ success: true, questions: questions, totalQuestions: questions.length });
         }
-        function openVocabSearch() { AppState.vocab.level = 0; AppState.vocab.isListMode = false; Swal.fire({ title: '查單字', input: 'text', inputPlaceholder: '請輸入想查詢的單字', showCancelButton: true, confirmButtonText: '使用 AI 查詢', background: 'var(--card-bg)', color: 'var(--text-main)' }).then((result) => { if (result.isConfirmed && result.value) { AppState.vocab.letterList = [{ word: result.value, pureWord: getPureWord(result.value), meaning: '點擊展開 AI 解析' }]; AppState.vocab.cardIndex = 0; document.getElementById('vocabHomeGrid').style.display = 'none'; document.getElementById('vocabFlashcardArea').style.display = 'block'; document.getElementById('vbBackToAzBtn').textContent = '返回單字書首頁'; syncVocabViewMode(); renderSingleVocabCard(); setTimeout(() => { document.getElementById('vbContainer').classList.add('flipped'); loadAiForCard(AppState.vocab.letterList[0].pureWord); }, 500); } }); }
+        function openAiVocabCard(rawWord) {
+            const kw = String(rawWord || '').trim();
+            if (!kw) return;
+            AppState.vocab.level = 0;
+            AppState.vocab.isListMode = false;
+            AppState.vocab.onlyUnviewed = false;
+            AppState.vocab.fullLetterList = [{ word: kw, pureWord: getPureWord(kw), meaning: '點擊展開 AI 解析' }];
+            AppState.vocab.letterList = AppState.vocab.fullLetterList.slice();
+            AppState.vocab.cardIndex = 0;
+            document.getElementById('vocabHomeGrid').style.display = 'none';
+            document.getElementById('vocabNavArea').style.display = 'none';
+            document.getElementById('vocabFlashcardArea').style.display = 'block';
+            document.getElementById('vbBackToAzBtn').textContent = '返回單字書首頁';
+            syncVocabFilterButtonUI();
+            syncVocabViewMode();
+            renderSingleVocabCard();
+            setTimeout(() => {
+                const vc = document.getElementById('vbContainer');
+                if (vc) vc.classList.add('flipped');
+                loadAiForCard(AppState.vocab.letterList[0].pureWord);
+            }, 450);
+        }
+
+        function openVocabSearch() {
+            AppState.vocab.level = 0;
+            AppState.vocab.isListMode = false;
+            Swal.fire({
+                title: '搜尋 7000 單字庫',
+                input: 'text',
+                inputPlaceholder: '輸入英文單字或中文關鍵字',
+                showCancelButton: true,
+                confirmButtonText: '搜尋單字',
+                cancelButtonText: '取消',
+                background: 'var(--card-bg)',
+                color: 'var(--text-main)'
+            }).then((result) => {
+                if (!result.isConfirmed || !result.value || !result.value.trim()) return;
+                const keyword = result.value.trim();
+                if (!navigator.onLine) {
+                    Swal.fire('離線中', '搜尋字庫需要網路連線。', 'error');
+                    return;
+                }
+                showLoading('搜尋 7000 單字庫中...');
+                apiCall('searchVocab', { keyword: keyword }).then(res => {
+                    const list = (res && res.success && Array.isArray(res.results)) ? res.results : [];
+                    let bodyHtml = '';
+                    if (list.length > 0) {
+                        bodyHtml += `<div style="font-size:0.86em; color:var(--text-muted); text-align:left; margin-bottom:6px;">找到 ${list.length} 筆符合的字庫單字（點擊開啟字卡）</div>`;
+                        bodyHtml += `<div class="vocab-search-list" id="vocabSearchResultList">`;
+                        list.forEach((item, idx) => {
+                            const pure = item.pureWord || getPureWord(item.word);
+                            const isFav = isWordFavorited(item.word);
+                            bodyHtml += `
+                                <div class="vocab-search-item" data-idx="${idx}">
+                                    <div style="flex:1; min-width:0;">
+                                        <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                                            <span class="vocab-search-lvl">L${escapeHTML(String(item.level || 1))}</span>
+                                            <strong style="color:var(--text-main); font-size:1em;">${escapeHTML(pure)}</strong>
+                                        </div>
+                                        <div style="font-size:0.86em; color:var(--text-muted); margin-top:3px; word-break:break-word;">${escapeHTML(item.meaning || '')}</div>
+                                    </div>
+                                    <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                                        <button type="button" class="list-speak-btn vs-speak-btn" data-word="${escapeHTML(pure)}" style="width:34px; height:34px;" title="發音">${uiIcon('volume', 15)}</button>
+                                        <button type="button" class="vs-fav-btn" data-word="${escapeHTML(item.word)}" data-meaning="${escapeHTML(item.meaning || '')}" style="background:none; border:none; padding:5px; cursor:pointer; display:inline-flex; align-items:center; color:${isFav ? '#ef4444' : '#94a3b8'};" title="收藏">${isFav ? uiIcon('heartFilled', 18) : uiIcon('heart', 18)}</button>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        bodyHtml += `</div>`;
+                    } else {
+                        bodyHtml += `<div style="padding:18px 10px; color:var(--text-muted); font-size:0.95em;">7000 單字庫中找不到與「<strong style="color:var(--text-main);">${escapeHTML(keyword)}</strong>」相符的單字。</div>`;
+                    }
+                    bodyHtml += `<button type="button" id="vsAiFallbackBtn" class="btn btn-secondary" style="margin-top:14px; width:100%; justify-content:center;">${uiIcon('sparkles', 16)}<span>使用 AI 深度辭典查詢「${escapeHTML(keyword)}」</span></button>`;
+
+                    Swal.fire({
+                        title: `搜尋結果：${escapeHTML(keyword)}`,
+                        html: bodyHtml,
+                        showConfirmButton: false,
+                        showCloseButton: true,
+                        width: 560,
+                        background: 'var(--card-bg)',
+                        color: 'var(--text-main)',
+                        didOpen: () => {
+                            const popup = Swal.getPopup();
+                            if (!popup) return;
+                            popup.querySelectorAll('.vocab-search-item').forEach(rowEl => {
+                                rowEl.addEventListener('click', () => {
+                                    const idx = parseInt(rowEl.dataset.idx, 10) || 0;
+                                    Swal.close();
+                                    AppState.vocab.level = 0;
+                                    AppState.vocab.isListMode = false;
+                                    AppState.vocab.onlyUnviewed = false;
+                                    AppState.vocab.fullLetterList = list.slice();
+                                    AppState.vocab.letterList = list.slice();
+                                    AppState.vocab.cardIndex = idx;
+                                    document.getElementById('vocabHomeGrid').style.display = 'none';
+                                    document.getElementById('vocabNavArea').style.display = 'none';
+                                    document.getElementById('vocabFlashcardArea').style.display = 'block';
+                                    document.getElementById('vbBackToAzBtn').style.display = 'inline-block';
+                                    document.getElementById('vbBackToAzBtn').textContent = '返回單字書首頁';
+                                    syncVocabFilterButtonUI();
+                                    syncVocabViewMode();
+                                    renderSingleVocabCard();
+                                });
+                            });
+                            popup.querySelectorAll('.vs-speak-btn').forEach(btn => {
+                                btn.addEventListener('click', (e) => {
+                                    e.stopPropagation();
+                                    speakWord(btn.dataset.word);
+                                });
+                            });
+                            popup.querySelectorAll('.vs-fav-btn').forEach(btn => {
+                                btn.addEventListener('click', (e) => {
+                                    e.stopPropagation();
+                                    const added = toggleFavoriteWord(btn.dataset.word, btn.dataset.meaning);
+                                    if (added === null) return;
+                                    btn.innerHTML = added ? uiIcon('heartFilled', 18) : uiIcon('heart', 18);
+                                    btn.style.color = added ? '#ef4444' : '#94a3b8';
+                                });
+                            });
+                            const aiBtn = popup.querySelector('#vsAiFallbackBtn');
+                            if (aiBtn) {
+                                aiBtn.addEventListener('click', () => {
+                                    Swal.close();
+                                    openAiVocabCard(keyword);
+                                });
+                            }
+                        }
+                    });
+                });
+            });
+        }
         function addCustomVocab() { Swal.fire({ title: '加入自訂單字', html: '<input id="swal-word" class="swal2-input" placeholder="英文單字">' + '<input id="swal-meaning" class="swal2-input" placeholder="中文意思 (選填)">', focusConfirm: false, showCancelButton: true, confirmButtonText: '加入我的不熟單字', background: 'var(--card-bg)', color: 'var(--text-main)', preConfirm: () => { const w = document.getElementById('swal-word').value.trim(); if (!w) Swal.showValidationMessage('單字不能為空！'); return { word: w, meaning: document.getElementById('swal-meaning').value.trim() }; } }).then((result) => { if (result.isConfirmed) { const { word, meaning } = result.value; apiCall('toggleFavorite', { username: AppState.auth.user, word: word, meaning: meaning, isAdding: true }).then(() => { AppState.vocab.favorites.add(word); Swal.fire('已加入', '', 'success'); }); } }); }
         function renderSingleVocabCard() {
             try {
@@ -4978,7 +5505,7 @@
             });
         }
 
-        function setupReviewUI() { let dueCount = 0, pendingCount = 0; AppState.review.cards.forEach(q => q.isDue ? dueCount++ : pendingCount++); document.getElementById('dueCountLabel').textContent = dueCount; document.getElementById('pendingCountLabel').textContent = pendingCount; if(dueCount > 0) document.getElementById('startReviewBtn').style.display = 'inline-flex'; else document.getElementById('startReviewBtn').style.display = 'none'; AppState.review.currentIndex = 0; renderReviewUI(); }
+        function setupReviewUI() { let dueCount = 0, pendingCount = 0; AppState.review.cards.forEach(q => q.isDue ? dueCount++ : pendingCount++); document.getElementById('dueCountLabel').textContent = dueCount; document.getElementById('pendingCountLabel').textContent = pendingCount; if(dueCount > 0) document.getElementById('startReviewBtn').style.display = 'inline-flex'; else document.getElementById('startReviewBtn').style.display = 'none'; AppState.review.currentIndex = 0; renderReviewUI(); if (typeof renderSetupStatusBar === 'function') renderSetupStatusBar(); }
         function loadIncorrectQuestions() { document.getElementById('flashcardModeContainer').style.display = 'none'; document.getElementById('listModeContainer').style.display = 'none'; document.getElementById('startReviewBtn').style.display = 'none'; const area = document.getElementById('singleFlashcardArea'); if (AppState.review.cards && AppState.review.cards.length > 0) { document.getElementById('flashcardModeContainer').style.display = 'block'; setupReviewUI(); } else { document.getElementById('flashcardModeContainer').style.display = 'block'; area.innerHTML = '<div class="loading-box"><div class="spinner"></div><p style="margin-top:15px;">讀取記憶庫中...</p></div>'; } if(!navigator.onLine) { let cache = JSON.parse(localStorage.getItem('offlineIncorrect') || '[]'); AppState.review.cards = cache; if(AppState.review.cards.length > 0) setupReviewUI(); else area.innerHTML = '<p style="text-align:center; padding: 20px; color: var(--danger-color); font-weight: 600;">無離線記憶庫資料</p>'; return; } apiCall('getIncorrectQuestions', { username: AppState.auth.user }).then(res => { if (res.success) { AppState.review.cards = res.questions || []; if(document.getElementById('reviewPage').classList.contains('active')) { if (AppState.review.cards.length > 0) { setupReviewUI(); } else { document.getElementById('dueCountLabel').textContent = '0'; document.getElementById('pendingCountLabel').textContent = '0'; area.innerHTML = '<p style="text-align:center; padding: 20px; color: var(--text-muted); font-weight: 600;">記憶庫已清空，無錯題紀錄！</p>'; } } } }).catch(err => { if (!AppState.review.cards || AppState.review.cards.length === 0) { area.innerHTML = `<p style="text-align:center; padding: 20px; color: var(--danger-color); font-weight: 600;">網路連線失敗</p>`; } }); }
         function toggleFlashcardMode() { AppState.review.isFlashcardMode = !AppState.review.isFlashcardMode; renderReviewUI(); }
         function renderReviewUI() { if (AppState.review.isFlashcardMode) { document.getElementById('listModeContainer').style.display = 'none'; document.getElementById('flashcardModeContainer').style.display = 'block'; renderSingleFlashcard(); } else { document.getElementById('flashcardModeContainer').style.display = 'none'; document.getElementById('listModeContainer').style.display = 'block'; renderListMode(); } }
@@ -5165,22 +5692,25 @@
             if(!navigator.onLine) return Swal.fire('離線中', '需要網路連線。', 'error');
             Swal.fire({
                 title: '忘記密碼',
-                html: '<input id="swal-fp-user" class="swal2-input" placeholder="請輸入您的帳號">',
+                html: '<input id="swal-fp-user" class="swal2-input" placeholder="請輸入您的帳號">' +
+                      '<input id="swal-fp-email" type="email" class="swal2-input" placeholder="請輸入綁定信箱">',
                 focusConfirm: false,
                 showCancelButton: true,
-                confirmButtonText: '寄送新密碼至綁定信箱',
+                confirmButtonText: '驗證並寄送新密碼',
                 cancelButtonText: '取消',
                 background: 'var(--card-bg)',
                 color: 'var(--text-main)',
                 preConfirm: () => {
                     const u = document.getElementById('swal-fp-user').value.trim();
-                    if (!u) Swal.showValidationMessage('請輸入帳號！');
-                    return u;
+                    const em = document.getElementById('swal-fp-email').value.trim();
+                    if (!u) { Swal.showValidationMessage('請輸入帳號！'); return false; }
+                    if (!em || !em.includes('@')) { Swal.showValidationMessage('請輸入有效的綁定信箱！'); return false; }
+                    return { username: u, email: em };
                 }
             }).then((result) => {
-                if (result.isConfirmed) {
-                    showLoading('正在產生新密碼並寄送信件...');
-                    apiCall('forgotPassword', { username: result.value }).then(res => {
+                if (result.isConfirmed && result.value) {
+                    showLoading('正在驗證並寄送新密碼...');
+                    apiCall('forgotPassword', { username: result.value.username, email: result.value.email }).then(res => {
                         if(res.success) Swal.fire('寄送成功！', res.message, 'success');
                         else Swal.fire('失敗', res.message, 'error');
                     });

@@ -8,6 +8,8 @@ const FAVORITES_SHEET_NAME = 'Favorites';
 const AI_CACHE_SHEET_NAME = 'AiCache'; 
 const SYSTEM_CONFIG_SHEET_NAME = 'SystemConfig'; 
 const PROMO_CODES_SHEET_NAME = 'PromoCodes';
+const INCORRECT_WORDS_SHEET_NAME = 'IncorrectWords';
+const INCORRECT_WORDS_HEADERS = ['Username', 'Question', 'UserAnswer', 'CorrectAnswer', 'FirstErrorDate', 'NextReviewDate', 'Repetitions', 'EFactor', 'Interval'];
 const ss = SpreadsheetApp.getActiveSpreadsheet();
 
 const scriptProps = PropertiesService.getScriptProperties();
@@ -83,6 +85,153 @@ function initializeSheets() {
         configSheet.getRange('A3:B3').setValues([[116, '2027/01/16']]); 
         configSheet.getRange('A4:B4').setValues([[117, '2028/01/15']]); 
     }
+
+    let incSheet = ss.getSheetByName(INCORRECT_WORDS_SHEET_NAME);
+    if (!incSheet) {
+        incSheet = ss.insertSheet(INCORRECT_WORDS_SHEET_NAME);
+        incSheet.getRange(1, 1, 1, INCORRECT_WORDS_HEADERS.length).setValues([INCORRECT_WORDS_HEADERS]).setFontWeight('bold');
+    } else if (incSheet.getLastRow() < 1) {
+        incSheet.getRange(1, 1, 1, INCORRECT_WORDS_HEADERS.length).setValues([INCORRECT_WORDS_HEADERS]).setFontWeight('bold');
+    }
+}
+
+function getOrCreateIncorrectWordsSheet() {
+    let sheet = ss.getSheetByName(INCORRECT_WORDS_SHEET_NAME);
+    if (!sheet) {
+        sheet = ss.insertSheet(INCORRECT_WORDS_SHEET_NAME);
+        sheet.getRange(1, 1, 1, INCORRECT_WORDS_HEADERS.length).setValues([INCORRECT_WORDS_HEADERS]).setFontWeight('bold');
+    } else if (sheet.getLastRow() < 1) {
+        sheet.getRange(1, 1, 1, INCORRECT_WORDS_HEADERS.length).setValues([INCORRECT_WORDS_HEADERS]).setFontWeight('bold');
+    }
+    return sheet;
+}
+
+function migrateLegacyIncorrectSheet(username, skipLock) {
+    if (!username) return;
+    const legacyName = `Incorrect_${username}`;
+    if (!ss.getSheetByName(legacyName)) return;
+
+    const lock = skipLock ? null : LockService.getScriptLock();
+    try {
+        if (lock) lock.waitLock(10000);
+        const legacySheet = ss.getSheetByName(legacyName);
+        if (!legacySheet) return;
+
+        const targetSheet = getOrCreateIncorrectWordsSheet();
+        const legacyData = legacySheet.getDataRange().getValues();
+        const now = getTaipeiNow();
+        const rowsToAppend = [];
+
+        for (let i = 1; i < legacyData.length; i++) {
+            const r = legacyData[i];
+            if (r[0] && r[0].toString().trim() !== '' && r[0] !== 'DELETE_ME') {
+                rowsToAppend.push([
+                    username,
+                    r[0],
+                    r[1] || '',
+                    r[2] || '',
+                    r[3] || now,
+                    r[4] || now,
+                    parseInt(r[5], 10) || 0,
+                    parseFloat(r[6]) || 2.5,
+                    parseInt(r[7], 10) || 1
+                ]);
+            }
+        }
+
+        if (rowsToAppend.length > 0) {
+            targetSheet.getRange(targetSheet.getLastRow() + 1, 1, rowsToAppend.length, INCORRECT_WORDS_HEADERS.length).setValues(rowsToAppend);
+        }
+        ss.deleteSheet(legacySheet);
+    } catch (e) {
+        console.error('migrateLegacyIncorrectSheet error:', e);
+    } finally {
+        if (lock) lock.releaseLock();
+    }
+}
+
+function encodeVocabBitmask(viewedWords, allWordsData) {
+    const wordsArr = Array.isArray(allWordsData) ? allWordsData : getCleanWordsData();
+    const viewedSet = new Set();
+    (viewedWords || []).forEach(w => {
+        const norm = getPureWordBackend(w).toLowerCase();
+        if (norm) viewedSet.add(norm);
+    });
+    const byteLen = Math.ceil(wordsArr.length / 8);
+    const unsignedBytes = new Array(byteLen).fill(0);
+    for (let i = 0; i < wordsArr.length; i++) {
+        const pure = getPureWordBackend(wordsArr[i][0]).toLowerCase();
+        if (pure && viewedSet.has(pure)) {
+            unsignedBytes[i >> 3] |= (1 << (i & 7));
+        }
+    }
+    const signedBytes = unsignedBytes.map(b => (b > 127 ? b - 256 : b));
+    return 'BM1:' + Utilities.base64Encode(signedBytes);
+}
+
+function decodeVocabBitmask(storedStr, allWordsData) {
+    if (!storedStr) return [];
+    const raw = String(storedStr).trim();
+    if (!raw) return [];
+    if (raw.indexOf('BM1:') === 0) {
+        try {
+            const wordsArr = Array.isArray(allWordsData) ? allWordsData : getCleanWordsData();
+            const bytes = Utilities.base64Decode(raw.substring(4));
+            const result = [];
+            const maxBits = Math.min(wordsArr.length, bytes.length * 8);
+            for (let i = 0; i < maxBits; i++) {
+                const byteVal = bytes[i >> 3] & 0xFF;
+                if (byteVal & (1 << (i & 7))) {
+                    const pure = getPureWordBackend(wordsArr[i][0]);
+                    if (pure) result.push(pure);
+                }
+            }
+            return result;
+        } catch (e) {
+            return [];
+        }
+    }
+    try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function clearLeaderboardCache() {
+    try {
+        CacheService.getScriptCache().remove('leaderboard_cache_v1');
+    } catch (e) {}
+}
+
+function searchVocab(keyword) {
+    const kw = String(keyword || '').trim().toLowerCase();
+    if (!kw) return { success: true, results: [] };
+
+    const allWordsData = getCleanWordsData();
+    const prefixMatches = [];
+    const otherMatches = [];
+
+    for (let i = 0; i < allWordsData.length; i++) {
+        const row = allWordsData[i];
+        const rawWord = row[0] ? row[0].toString().trim() : '';
+        if (!rawWord) continue;
+        const pure = getPureWordBackend(rawWord);
+        const pureLower = pure.toLowerCase();
+        const meaning = row[1] ? row[1].toString().trim() : '';
+        const meaningLower = meaning.toLowerCase();
+        const level = parseInt(String(row[2] || '').replace(/\D/g, ''), 10) || 1;
+
+        if (pureLower.indexOf(kw) === 0) {
+            prefixMatches.push({ word: rawWord, pureWord: pure, meaning: meaning, level: level });
+        } else if (pureLower.indexOf(kw) !== -1 || meaningLower.indexOf(kw) !== -1) {
+            otherMatches.push({ word: rawWord, pureWord: pure, meaning: meaning, level: level });
+        }
+    }
+
+    const combined = prefixMatches.concat(otherMatches).slice(0, 20);
+    return { success: true, results: combined };
 }
 
 // ==========================================
@@ -231,7 +380,7 @@ function doPost(e) {
         const data = request.data || {};
         let result = {};
 
-        const protectedActions = ['saveQuizResult', 'updateUserCredentials', 'bindEmail', 'bindLine', 'unbindLine', 'updateApiKey', 'toggleFavorite', 'uploadAvatarToDrive', 'aiDictionary', 'aiEssayGrading', 'aiMockExamGrading', 'aiTutor', 'createTeam', 'joinTeam', 'leaveTeam', 'syncChat', 'syncDM', 'sendDM', 'syncVocabProgress', 'createOrder', 'createPost', 'likePost', 'commentPost', 'toggleCommentLike', 'getMyInbox', 'manageTeamAdmin', 'kickTeamMember', 'togglePushPref'];
+        const protectedActions = ['saveQuizResult', 'updateUserCredentials', 'bindEmail', 'bindLine', 'unbindLine', 'updateApiKey', 'toggleFavorite', 'uploadAvatarToDrive', 'aiDictionary', 'aiEssayGrading', 'aiMockExamGrading', 'aiTutor', 'createTeam', 'joinTeam', 'leaveTeam', 'syncChat', 'syncDM', 'sendDM', 'syncVocabProgress', 'createOrder', 'createPost', 'likePost', 'commentPost', 'toggleCommentLike', 'getMyInbox', 'manageTeamAdmin', 'kickTeamMember', 'togglePushPref', 'getProfileData', 'getIncorrectQuestions', 'getFavorites', 'getReviewQuestions'];
         if (protectedActions.includes(action)) {
             if (!verifyToken(data.username, data.sessionToken)) { 
                 return output.setContent(JSON.stringify({ success: false, message: '登入驗證失效，請重新登入。' })); 
@@ -278,6 +427,7 @@ function doPost(e) {
             case 'leaveTeam': result = leaveTeam(data.username); break;
             case 'syncChat': result = syncChat(data.username, data.teamName, data.type, data.payload); break;
             case 'getVocabByLevel': result = getVocabByLevel(data.level); break;
+            case 'searchVocab': result = searchVocab(data.keyword); break;
             case 'syncVocabProgress': result = syncVocabProgress(data.username, data.viewedWords); break;
             default: result = { success: false, message: '未知的請求' };
         }
@@ -658,15 +808,15 @@ function loginUser(username, password, lineUid) {
     }
 }
 
-// 🚀 新增同步單字進度 API
+// 🚀 新增同步單字進度 API（Bitmask + Base64 壓縮格式 BM1:）
 function syncVocabProgress(username, viewedWords) {
     try {
         const row = findUserRow(USER_SUMMARY_SHEET_NAME, username);
         if (row === -1) return { success: false, message: '找不到使用者' };
         const sheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME);
-        const viewedStr = JSON.stringify(viewedWords || []);
-        // 將進度寫入第 18 欄
-        sheet.getRange(row, 18).setValue(viewedStr);
+        const encoded = encodeVocabBitmask(viewedWords || [], getCleanWordsData());
+        // 將壓縮後進度寫入第 18 欄
+        sheet.getRange(row, 18).setValue(encoded);
         return { success: true };
     } catch(e) {
         return { success: false, message: e.toString() };
@@ -697,6 +847,7 @@ function createTeam(username, teamName) {
         if (row !== -1) summarySheet.getRange(row, 17).setValue(teamName);
         
         pushSystemMessage(teamName, `${username} 已建立戰隊「${teamName}」。`);
+        clearLeaderboardCache();
         return { success: true, message: `戰隊「${teamName}」建立成功！`, code: code, teamName: teamName };
     } catch(e) { return { success: false, message: e.message }; 
     } finally { lock.releaseLock(); }
@@ -719,6 +870,7 @@ function joinTeam(username, teamCode) {
         summarySheet.getRange(row, 17).setValue(targetTeamName); 
         
         pushSystemMessage(targetTeamName, `${username} 已加入戰隊。`);
+        clearLeaderboardCache();
         return { success: true, message: `成功加入戰隊：${targetTeamName}`, teamName: targetTeamName };
     } catch(e) { return { success: false, message: e.message }; 
     } finally { lock.releaseLock(); }
@@ -779,6 +931,7 @@ function leaveTeam(username) {
             summarySheet.getRange(row, 17).setValue('');
             if(teamName) pushSystemMessage(teamName, `${username} 已退出戰隊。`);
             cleanupEmptyTeams();
+            clearLeaderboardCache();
             return { success: true, message: "已成功退出戰隊。" };
         }
         return { success: false, message: "找不到使用者" };
@@ -935,19 +1088,21 @@ function getAllQuestions(numQuestions, mode, quizTypeStr, customRange, rangeStar
 }
 
 function getReviewQuestions(username, amount, category) { 
-    const sheet = ss.getSheetByName(`Incorrect_${username}`); 
+    migrateLegacyIncorrectSheet(username);
+    const sheet = getOrCreateIncorrectWordsSheet(); 
     if (!sheet || sheet.getLastRow() < 2) return { error: "沒有待複習錯題！", totalQuestions: 0 }; 
     const data = sheet.getDataRange().getValues(); 
     const now = getTaipeiNow(); 
     
     let dueQuestions = data.slice(1).filter(row => { 
-        let nextDate = new Date(row[4]); 
+        if (String(row[0]) !== String(username)) return false;
+        let nextDate = new Date(row[5]); 
         if (isNaN(nextDate.getTime())) nextDate = now; 
         
-        let isDue = (nextDate <= now && row[0] && row[0].toString().trim() !== '' && row[0] !== 'DELETE_ME');
+        let isDue = (nextDate <= now && row[1] && row[1].toString().trim() !== '' && row[1] !== 'DELETE_ME');
         if (!isDue) return false;
         
-        let stage = parseInt(row[5]) || 0;
+        let stage = parseInt(row[6]) || 0;
         if (category === '1' && stage > 1) return false;
         if (category === '2' && stage !== 2) return false;
         if (category === '3' && stage !== 3) return false;
@@ -966,9 +1121,9 @@ function getReviewQuestions(username, amount, category) {
     const allWordsData = getCleanWordsData(); 
     let finalQuizWords = []; 
     dueQuestions.forEach(item => { 
-        const historyWord = item[0] ? item[0].toString().trim() : ''; 
+        const historyWord = item[1] ? item[1].toString().trim() : ''; 
         const cleanHistoryItem = getPureWordBackend(historyWord); 
-        const historyMeaning = item[2] ? item[2].toString().trim() : ''; 
+        const historyMeaning = item[3] ? item[3].toString().trim() : ''; 
         let match = allWordsData.find(w => w[0] === cleanHistoryItem || w[1] === historyWord || w[0] === historyWord); 
         if (!match && historyMeaning) { match = allWordsData.find(w => w[1] === historyMeaning); } 
         if (match) finalQuizWords.push(match); 
@@ -1181,80 +1336,98 @@ function saveQuizResult(username, quizSubmissionData, isReviewMode) {
 }
 
 function manageIncorrectQuestionsSM2(username, submissionData, isReviewMode) { 
-    if (submissionData.length === 0) return; 
-    const sheetName = `Incorrect_${username}`; 
-    let sheet = ss.getSheetByName(sheetName); 
-    if (!sheet) { 
-        sheet = ss.insertSheet(sheetName); 
-        sheet.appendRow(['Question', 'UserAnswer', 'CorrectAnswer', 'FirstErrorDate', 'NextReviewDate', 'Repetitions', 'EFactor', 'Interval']); 
-    } else if (sheet.getLastColumn() < 8) {
-        sheet.getRange(1, 4, 1, 5).setValues([['FirstErrorDate', 'NextReviewDate', 'Repetitions', 'EFactor', 'Interval']]);
-    }
-    
-    let data = sheet.getDataRange().getValues(); 
-    if (data.length === 0) data = [['Question', 'UserAnswer', 'CorrectAnswer', 'FirstErrorDate', 'NextReviewDate', 'Repetitions', 'EFactor', 'Interval']]; 
-    
-    const qMap = {}; 
-    for (let i = 1; i < data.length; i++) { 
-        if(data[i][0]) qMap[getPureWordBackend(data[i][0])] = i; 
-        if(data[i][2]) qMap[data[i][2]] = i; 
-    } 
-    
-    const now = getTaipeiNow(); 
-    const newRows = []; 
-    
-    submissionData.forEach(q => {
-        if (!q.correctWord) return; 
-        let rowIdx = qMap[getPureWordBackend(q.correctWord)]; 
-        if (rowIdx === undefined) rowIdx = qMap[q.correctMeaning]; 
-        
-        let quality = q.isCorrect ? 4 : 0; 
-        if (rowIdx !== undefined) { 
-            let reps = parseInt(data[rowIdx][5]) || 0;
-            let ef = parseFloat(data[rowIdx][6]) || 2.5;
-            let interval = parseInt(data[rowIdx][7]) || 0;
-            if (quality >= 3) {
-                if (reps === 0) interval = 1; else if (reps === 1) interval = 6; else interval = Math.round(interval * ef);
-                reps++;
-            } else { reps = 0; interval = 1; }
-            ef = ef + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
-            if (ef < 1.3) ef = 1.3;
-            let nextDate = new Date(now);
-            nextDate.setDate(nextDate.getDate() + interval);
-            nextDate.setHours(0, 0, 0, 0);
-
-            data[rowIdx][1] = q.userAnswer || '未作答'; data[rowIdx][4] = nextDate; data[rowIdx][5] = reps; data[rowIdx][6] = ef; data[rowIdx][7] = interval;
-        } else if (!q.isCorrect && !isReviewMode) { 
-            let nextDate = new Date(now);
-            nextDate.setDate(nextDate.getDate() + 1);
-            nextDate.setHours(0,0,0,0);
-            newRows.push([q.correctWord, q.userAnswer || '未作答', q.correctMeaning, now, nextDate, 0, 2.5, 1]); 
+    if (!submissionData || submissionData.length === 0) return; 
+    const lock = LockService.getScriptLock();
+    try {
+        lock.waitLock(10000);
+        migrateLegacyIncorrectSheet(username, true);
+        const sheet = getOrCreateIncorrectWordsSheet();
+        const data = sheet.getDataRange().getValues();
+        const qMap = {};
+        for (let i = 1; i < data.length; i++) {
+            if (String(data[i][0]) !== String(username)) continue;
+            if (data[i][1] && data[i][1] !== 'DELETE_ME') qMap[getPureWordBackend(data[i][1])] = i;
+            if (data[i][3]) qMap[data[i][3]] = i;
         }
-    });
 
-    const finalData = data.filter(r => r[0] && r[0].toString().trim() !== '' && r[0] !== 'DELETE_ME'); 
-    finalData.push(...newRows); 
-    if (finalData.length !== data.length || newRows.length > 0 || isReviewMode) { 
-        sheet.clearContents(); 
-        if (finalData.length > 0) sheet.getRange(1, 1, finalData.length, finalData[0].length).setValues(finalData); 
-    } 
+        const now = getTaipeiNow();
+        const modifiedRowIndices = new Set();
+        const newRows = [];
+        const newRowMap = {};
+
+        submissionData.forEach(q => {
+            if (!q.correctWord) return;
+            const pureWord = getPureWordBackend(q.correctWord);
+            let rowIdx = qMap[pureWord];
+            if (rowIdx === undefined) rowIdx = qMap[q.correctMeaning];
+
+            let quality = q.isCorrect ? 4 : 0;
+            if (rowIdx !== undefined) {
+                let reps = parseInt(data[rowIdx][6]) || 0;
+                let ef = parseFloat(data[rowIdx][7]) || 2.5;
+                let interval = parseInt(data[rowIdx][8]) || 0;
+                if (quality >= 3) {
+                    if (reps === 0) interval = 1; else if (reps === 1) interval = 6; else interval = Math.round(interval * ef);
+                    reps++;
+                } else { reps = 0; interval = 1; }
+                ef = ef + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
+                if (ef < 1.3) ef = 1.3;
+                let nextDate = new Date(now);
+                nextDate.setDate(nextDate.getDate() + interval);
+                nextDate.setHours(0, 0, 0, 0);
+
+                data[rowIdx][2] = q.userAnswer || '未作答';
+                data[rowIdx][5] = nextDate;
+                data[rowIdx][6] = reps;
+                data[rowIdx][7] = ef;
+                data[rowIdx][8] = interval;
+                modifiedRowIndices.add(rowIdx);
+            } else if (!q.isCorrect && !isReviewMode) {
+                if (newRowMap[pureWord]) return;
+                newRowMap[pureWord] = true;
+                let nextDate = new Date(now);
+                nextDate.setDate(nextDate.getDate() + 1);
+                nextDate.setHours(0, 0, 0, 0);
+                newRows.push([username, q.correctWord, q.userAnswer || '未作答', q.correctMeaning, now, nextDate, 0, 2.5, 1]);
+            }
+        });
+
+        modifiedRowIndices.forEach(idx => {
+            sheet.getRange(idx + 1, 1, 1, INCORRECT_WORDS_HEADERS.length).setValues([data[idx].slice(0, INCORRECT_WORDS_HEADERS.length)]);
+        });
+
+        if (newRows.length > 0) {
+            sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, INCORRECT_WORDS_HEADERS.length).setValues(newRows);
+        }
+    } catch (e) {
+        console.error('manageIncorrectQuestionsSM2 error:', e);
+    } finally {
+        lock.releaseLock();
+    }
 }
 
 function getIncorrectQuestions(username) { 
-    const sheet = ss.getSheetByName(`Incorrect_${username}`); 
+    migrateLegacyIncorrectSheet(username);
+    const sheet = getOrCreateIncorrectWordsSheet(); 
     if (!sheet || sheet.getLastRow() < 2) return { success: true, questions: [] }; 
     const data = sheet.getDataRange().getValues(); 
-    const validData = data.slice(1).filter(row => row[0] && row[0].toString().trim() !== '' && row[0] !== 'DELETE_ME'); 
+    const validData = data.slice(1).filter(row => String(row[0]) === String(username) && row[1] && row[1].toString().trim() !== '' && row[1] !== 'DELETE_ME'); 
     const now = getTaipeiNow(); 
     const questions = validData.map(row => { 
-        let nextDate = new Date(row[4]); 
+        let nextDate = new Date(row[5]); 
         if (isNaN(nextDate.getTime())) nextDate = now; 
-        return { question: row[0], correctAnswer: row[2], stage: parseInt(row[5]) || 0, nextReview: nextDate, isDue: nextDate <= now }; 
+        return { question: row[1], correctAnswer: row[3], stage: parseInt(row[6]) || 0, nextReview: nextDate, isDue: nextDate <= now }; 
     }); 
     return { success: true, questions: questions.reverse() }; 
 }
 
 function getLeaderboardData() { 
+    const cache = CacheService.getScriptCache();
+    const cachedLb = cache.get('leaderboard_cache_v1');
+    if (cachedLb) {
+        try { return JSON.parse(cachedLb); } catch (e) {}
+    }
+
     const summarySheet = ss.getSheetByName(USER_SUMMARY_SHEET_NAME); 
     const teamsSheet = ss.getSheetByName('Teams');
     if (!summarySheet || summarySheet.getLastRow() < 2) return { success: true, data: [], teamData: [] }; 
@@ -1320,7 +1493,9 @@ function getLeaderboardData() {
         };
     }).sort((a, b) => b.totalXP - a.totalXP);
     
-    return { success: true, data: allPlayers.slice(0, 50), teamData: teamLeaderboard.slice(0, 20) }; 
+    const resultObj = { success: true, data: allPlayers.slice(0, 50), teamData: teamLeaderboard.slice(0, 20) };
+    try { cache.put('leaderboard_cache_v1', JSON.stringify(resultObj), 180); } catch (e) {}
+    return resultObj;
 }
 
 function updateUserPlanBackend(username, plan, cycle) {
@@ -1416,18 +1591,92 @@ function updateUserCredentials(oldUsername, newUsername, newPassword, newTargetY
         
         if (newUsername && newUsername !== oldUsername) { 
             if (findUserRow(USERS_SHEET_NAME, newUsername) !== -1) return { success: false, message: '此帳號名稱已被使用' }; 
+
+            // 先遷移舊的個人錯題表，再統一更新 IncorrectWords
+            migrateLegacyIncorrectSheet(oldUsername, true);
+
             usersSheet.getRange(row, 1).setValue(newUsername); 
             const sRow = findUserRow(USER_SUMMARY_SHEET_NAME, oldUsername); 
-            if(sRow !== -1) summarySheet.getRange(sRow, 1).setValue(newUsername); 
-            const favData = favSheet.getDataRange().getValues(); 
-            for(let i=1; i<favData.length; i++) { if(favData[i][0] === oldUsername) favSheet.getRange(i+1, 1).setValue(newUsername); } 
-            const oldIncSheet = ss.getSheetByName(`Incorrect_${oldUsername}`); 
-            if(oldIncSheet) oldIncSheet.setName(`Incorrect_${newUsername}`); 
+            if (sRow !== -1) summarySheet.getRange(sRow, 1).setValue(newUsername); 
+
+            if (favSheet && favSheet.getLastRow() >= 2) {
+                const favData = favSheet.getDataRange().getValues(); 
+                for (let i = 1; i < favData.length; i++) {
+                    if (favData[i][0] === oldUsername) favSheet.getRange(i + 1, 1).setValue(newUsername);
+                }
+            }
+
+            // 同步更新 IncorrectWords 第 1 欄
+            const incSheet = ss.getSheetByName(INCORRECT_WORDS_SHEET_NAME);
+            if (incSheet && incSheet.getLastRow() >= 2) {
+                const incData = incSheet.getDataRange().getValues();
+                for (let i = 1; i < incData.length; i++) {
+                    if (incData[i][0] === oldUsername) incSheet.getRange(i + 1, 1).setValue(newUsername);
+                }
+            }
+
+            // 同步更新 Teams 的 Creator (col 3)、Admin2 (col 5) 與 KickRequests (col 6)
+            const teamsSheet = ss.getSheetByName('Teams');
+            if (teamsSheet && teamsSheet.getLastRow() >= 2) {
+                const tData = teamsSheet.getDataRange().getValues();
+                for (let i = 1; i < tData.length; i++) {
+                    if (tData[i][2] === oldUsername) teamsSheet.getRange(i + 1, 3).setValue(newUsername);
+                    if (tData[i][4] === oldUsername) teamsSheet.getRange(i + 1, 5).setValue(newUsername);
+                    if (tData[i][5]) {
+                        try {
+                            const kr = JSON.parse(tData[i][5]);
+                            let krChanged = false;
+                            if (kr && typeof kr === 'object') {
+                                if (kr[oldUsername]) {
+                                    kr[newUsername] = kr[oldUsername];
+                                    delete kr[oldUsername];
+                                    krChanged = true;
+                                }
+                                Object.keys(kr).forEach(k => {
+                                    if (Array.isArray(kr[k])) {
+                                        const idx = kr[k].indexOf(oldUsername);
+                                        if (idx !== -1) { kr[k][idx] = newUsername; krChanged = true; }
+                                    }
+                                });
+                                if (krChanged) teamsSheet.getRange(i + 1, 6).setValue(JSON.stringify(kr));
+                            }
+                        } catch (e) {}
+                    }
+                }
+            }
+
+            // 同步更新 Posts 的 Author (col 2)
+            const postsSheet = ss.getSheetByName('Posts');
+            if (postsSheet && postsSheet.getLastRow() >= 2) {
+                const pData = postsSheet.getDataRange().getValues();
+                for (let i = 1; i < pData.length; i++) {
+                    if (pData[i][1] === oldUsername) postsSheet.getRange(i + 1, 2).setValue(newUsername);
+                }
+            }
+
+            // 同步更新 DMs 的 Sender (col 2) 與 Receiver (col 3)
+            const dmsSheet = ss.getSheetByName('DMs');
+            if (dmsSheet && dmsSheet.getLastRow() >= 2) {
+                const dData = dmsSheet.getDataRange().getValues();
+                for (let i = 1; i < dData.length; i++) {
+                    if (dData[i][1] === oldUsername) dmsSheet.getRange(i + 1, 2).setValue(newUsername);
+                    if (dData[i][2] === oldUsername) dmsSheet.getRange(i + 1, 3).setValue(newUsername);
+                }
+            }
+
+            // 清除舊帳號的 CacheService 行號快取與排行榜快取
+            try {
+                const cache = CacheService.getScriptCache();
+                cache.remove(`row_${USERS_SHEET_NAME}_${oldUsername}`);
+                cache.remove(`row_${USER_SUMMARY_SHEET_NAME}_${oldUsername}`);
+            } catch (e) {}
+            clearLeaderboardCache();
         } 
         if (newPassword) { usersSheet.getRange(row, 2).setValue(hashPassword(newUsername || oldUsername, newPassword)); } 
         if (newTargetYear) { 
             const sRow = findUserRow(USER_SUMMARY_SHEET_NAME, newUsername || oldUsername); 
-            if(sRow !== -1) summarySheet.getRange(sRow, 13).setValue(parseInt(newTargetYear)); 
+            if (sRow !== -1) summarySheet.getRange(sRow, 13).setValue(parseInt(newTargetYear)); 
+            clearLeaderboardCache();
         } 
         return { success: true, newUsername: newUsername || oldUsername }; 
     } catch(e) { return { success: false, message: e.message }; } finally { lock.releaseLock(); } 
@@ -1664,8 +1913,7 @@ function getProfileData(username) {
         }
     }
     
-    let vocabProgress = [];
-    try { vocabProgress = JSON.parse(data[17] || '[]'); } catch(e) {}
+    let vocabProgress = decodeVocabBitmask(data[17]);
 
     // 動態計算連續打卡天數
     let activityLog = {};
@@ -1809,26 +2057,40 @@ function bindEmail(username, email) {
     return {success: true};
 }
 
-function forgotPassword(username) {
+function forgotPassword(username, email) {
+    const cleanUser = String(username || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanUser || !cleanEmail) {
+        return { success: false, message: '請同時輸入帳號與綁定信箱。' };
+    }
+
+    const cache = CacheService.getScriptCache();
+    const cooldownKey = `fp_cooldown_${cleanUser}`;
+    if (cache.get(cooldownKey)) {
+        return { success: false, message: '請於 10 分鐘後再試。' };
+    }
+
     const lock = LockService.getScriptLock();
     try {
         lock.waitLock(5000);
-        const row = findUserRow(USERS_SHEET_NAME, username);
-        if (row === -1) return { success: false, message: '找不到此帳號' };
+        const row = findUserRow(USERS_SHEET_NAME, cleanUser);
+        if (row === -1) return { success: false, message: '帳號或綁定信箱不正確。' };
         
         const usersSheet = ss.getSheetByName(USERS_SHEET_NAME);
-        const savedEmail = usersSheet.getRange(row, 6).getValue();
+        const savedEmail = String(usersSheet.getRange(row, 6).getValue() || '').trim();
         
-        if (!savedEmail) return { success: false, message: '此帳號未綁定電子郵件，無法自動重置，請聯絡管理員。' };
+        if (!savedEmail || savedEmail.toLowerCase() !== cleanEmail) {
+            return { success: false, message: '帳號或綁定信箱不正確。' };
+        }
         
         const newPass = generateRandomPassword();
-        const newHash = hashPassword(username, newPass);
+        const newHash = hashPassword(cleanUser, newPass);
         
         try {
             MailApp.sendEmail({
                 to: savedEmail,
                 subject: "Vocab Nexus - 密碼重置通知",
-                htmlBody: `<p>親愛的 <b>${username}</b> 您好，</p>
+                htmlBody: `<p>親愛的 <b>${cleanUser}</b> 您好，</p>
                            <p>您的密碼已成功重置！以下是系統為您產生的隨機臨時密碼：</p>
                            <h2 style="color:#3b82f6; background:#f8fafc; padding:10px; display:inline-block; border-radius:8px;">${newPass}</h2>
                            <p>請使用此密碼登入，並<b>強烈建議您登入後，立即前往「個人檔案」修改為您自己熟悉的密碼</b>。</p>
@@ -1836,6 +2098,7 @@ function forgotPassword(username) {
             });
             
             usersSheet.getRange(row, 2).setValue(newHash); 
+            cache.put(cooldownKey, '1', 600);
             return { success: true, message: '隨機密碼已寄至您的信箱，請查收！' };
             
         } catch(mailError) {
@@ -1895,11 +2158,13 @@ function manageTeamAdmin(teamName, username, targetUser, adminAction) {
             if (admin2 && admin2 !== targetUser) return { success: false, message: '目前已有一位副管理員，請先解除原有副管理員再升級他人' };
             teamsSheet.getRange(targetRow, 5).setValue(targetUser); // Col 5 is Admin2
             pushSystemMessage(teamName, `創立者 ${admin1} 已將 ${targetUser} 設為副管理員。`);
+            clearLeaderboardCache();
             return { success: true, message: `已將 ${targetUser} 設為副管理員` };
         } else if (adminAction === 'demote') {
             if (admin2 !== targetUser) return { success: false, message: '該使用者並非副管理員' };
             teamsSheet.getRange(targetRow, 5).setValue('');
             pushSystemMessage(teamName, `創立者 ${admin1} 已解除 ${targetUser} 的副管理員職務。`);
+            clearLeaderboardCache();
             return { success: true, message: `已解除 ${targetUser} 的副管理員權限` };
         }
         return { success: false, message: '無效的操作' };
@@ -1977,11 +2242,13 @@ function kickTeamMember(teamName, username, targetUser) {
             }
             
             pushSystemMessage(teamName, `管理員已將 ${targetUser} 移出戰隊。`);
+            clearLeaderboardCache();
             return { success: true, message: `已將 ${targetUser} 移出戰隊` };
         } else {
             // 需要雙重確認
             teamsSheet.getRange(targetRow, 6).setValue(JSON.stringify(kickReq));
             pushSystemMessage(teamName, `管理員 ${username} 已發起移出 ${targetUser} 的申請（需所有管理員同意）。`);
+            clearLeaderboardCache();
             return { success: true, message: `已發起踢除請求，等待另一位管理員同意` };
         }
         
