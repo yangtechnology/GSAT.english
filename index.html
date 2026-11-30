@@ -4892,12 +4892,14 @@
         function refreshProfileData() { if (!AppState.auth.user || AppState.auth.user === '訪客' || AppState.profile.isSaving || !navigator.onLine) return; apiCall('getProfileData', { username: AppState.auth.user }).then(res => { if(res.success && !AppState.profile.isSaving) { renderGlobalProfile(res); } }); }
         function toggleMenu() { const menu = document.getElementById('navMenu'); const overlay = document.getElementById('navMenuOverlay'); if (menu.classList.contains('show')) { menu.classList.remove('show'); overlay.classList.remove('show'); } else { menu.classList.add('show'); overlay.classList.add('show'); } }
         
-        function getPureWord(rawWord) { 
-            if (!rawWord) return ''; 
+        function getPureWord(rawWord) {
+            if (!rawWord) return '';
             let w = rawWord.toString().trim();
-            w = w.replace(/\s*\((?:n|v|vi|vt|adj|adv|prep|conj|pron|num|art|phr|sb|sth|u|c)[\.\/]*\)\s*$/i, '');
-            w = w.replace(/\s*(?:n|v|vi|vt|adj|adv|prep|conj|pron|num|art|phr|sb|sth|u|c)[\.\/]+(?:n|v|vi|vt|adj|adv|prep|conj|pron|num|art|phr|sb|sth|u|c|[\.\/])*$/i, '');
-            return w.trim(); 
+            const pos = '(?:aux|interj|int|prep|conj|pron|adj|adv|det|num|art|phr|abbr|vi|vt|pl|sb|sth|n|v|a|u|c)';
+            const parenRe = new RegExp('\\s*\\(' + pos + '(?:[\\.\\/\\s,;]*' + pos + ')*[\\.\\/]*\\)\\s*$', 'i');
+            const tailRe = new RegExp('\\s+' + pos + '[\\.\\/]+(?:\\s*[,\\/]?\\s*' + pos + '[\\.\\/]*)*\\s*$', 'i');
+            w = w.replace(parenRe, '').replace(tailRe, '');
+            return w.trim();
         }
 
         function getSpellBaseWord(rawWord) { let w = getPureWord(rawWord); w = w.replace(/\(.*?\)/g, ''); w = w.split('/')[0]; return w.trim(); }

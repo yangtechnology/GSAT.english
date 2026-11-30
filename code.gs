@@ -673,12 +673,14 @@ function getSystemInfo() {
 }
 
 // 🚀 強力剝除詞性標籤 (精準升級版，不誤刪 saving(s))
-function getPureWordBackend(rawWord) { 
-    if (!rawWord) return ''; 
+function getPureWordBackend(rawWord) {
+    if (!rawWord) return '';
     let w = rawWord.toString().trim();
-    w = w.replace(/\s*\((?:n|v|vi|vt|adj|adv|prep|conj|pron|num|art|phr|sb|sth|u|c)[\.\/]*\)\s*$/i, '');
-    w = w.replace(/\s*(?:n|v|vi|vt|adj|adv|prep|conj|pron|num|art|phr|sb|sth|u|c)[\.\/]+(?:n|v|vi|vt|adj|adv|prep|conj|pron|num|art|phr|sb|sth|u|c|[\.\/])*$/i, '');
-    return w.trim(); 
+    const pos = '(?:aux|interj|int|prep|conj|pron|adj|adv|det|num|art|phr|abbr|vi|vt|pl|sb|sth|n|v|a|u|c)';
+    const parenRe = new RegExp('\\s*\\(' + pos + '(?:[\\.\\/\\s,;]*' + pos + ')*[\\.\\/]*\\)\\s*$', 'i');
+    const tailRe = new RegExp('\\s+' + pos + '[\\.\\/]+(?:\\s*[,\\/]?\\s*' + pos + '[\\.\\/]*)*\\s*$', 'i');
+    w = w.replace(parenRe, '').replace(tailRe, '');
+    return w.trim();
 }
 
 function getPureMeaningBackend(rawMeaning) {
