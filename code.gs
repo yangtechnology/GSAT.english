@@ -1873,11 +1873,71 @@ function getVocabByLevel(level) {
     return { success: true, words: filtered }; 
 }
 
+function isPlaceholderMeaningBackend(meaning) {
+    const m = String(meaning || '').trim();
+    return !m || m === '點擊展開 AI 解析' || m === '自訂單字';
+}
+
+function lookupRealMeaningBackend(word, lookupMaps) {
+    const pureLower = getPureWordBackend(word).toLowerCase();
+    if (!pureLower) return '';
+    const maps = lookupMaps || {};
+
+    if (!maps.wordsMap) {
+        maps.wordsMap = {};
+        try {
+            const allWords = getCleanWordsData();
+            for (let i = 0; i < allWords.length; i++) {
+                const k = getPureWordBackend(allWords[i][0]).toLowerCase();
+                const m = String(allWords[i][1] || '').trim();
+                if (k && m && !maps.wordsMap[k]) maps.wordsMap[k] = m;
+            }
+        } catch (e) {}
+    }
+    if (maps.wordsMap[pureLower]) return maps.wordsMap[pureLower];
+
+    if (!maps.aiMap) {
+        maps.aiMap = {};
+        try {
+            const cacheSheet = ss.getSheetByName(AI_CACHE_SHEET_NAME);
+            if (cacheSheet && cacheSheet.getLastRow() >= 2) {
+                const cData = cacheSheet.getRange(2, 1, cacheSheet.getLastRow() - 1, 2).getValues();
+                for (let i = 0; i < cData.length; i++) {
+                    const k = getPureWordBackend(cData[i][0]).toLowerCase();
+                    const m = String(cData[i][1] || '').trim();
+                    if (k && m && m !== '這不是有效的英文單字！' && !maps.aiMap[k]) {
+                        maps.aiMap[k] = m;
+                    }
+                }
+            }
+        } catch (e) {}
+    }
+    return maps.aiMap[pureLower] || '';
+}
+
 function getFavorites(username) { 
     const favSheet = ss.getSheetByName(FAVORITES_SHEET_NAME); const lastRow = favSheet.getLastRow(); 
     if (lastRow < 2) return { success: true, words: [] }; 
     const data = favSheet.getRange(2, 1, lastRow - 1, 3).getValues(); 
-    const userFavs = data.filter(row => row[0] === username).map(row => { const pure = getPureWordBackend(row[1]); return { word: row[1], pureWord: pure, meaning: row[2], firstLetter: pure.charAt(0).toUpperCase() }; }); 
+    const lookupMaps = {};
+    const userFavs = [];
+    for (let i = 0; i < data.length; i++) {
+        const row = data[i];
+        if (row[0] !== username) continue;
+        const wordVal = row[1];
+        const pure = getPureWordBackend(wordVal);
+        let meaningVal = String(row[2] || '').trim();
+        if (!meaningVal || meaningVal === '點擊展開 AI 解析') {
+            const repaired = lookupRealMeaningBackend(wordVal, lookupMaps);
+            if (repaired) {
+                meaningVal = repaired;
+                try { favSheet.getRange(i + 2, 3).setValue(repaired); } catch (e) {}
+            } else if (meaningVal === '點擊展開 AI 解析') {
+                meaningVal = '';
+            }
+        }
+        userFavs.push({ word: wordVal, pureWord: pure, meaning: meaningVal, firstLetter: pure.charAt(0).toUpperCase() });
+    }
     const uniqueFavs = []; const map = new Set(); 
     for (const item of userFavs) { if (!map.has(item.word)) { map.add(item.word); uniqueFavs.push(item); } } 
     return { success: true, words: uniqueFavs.reverse() }; 
@@ -1886,10 +1946,35 @@ function getFavorites(username) {
 function toggleFavorite(username, word, meaning, isAdding) { 
     const lock = LockService.getScriptLock(); 
     try { 
-        lock.waitLock(10000); const favSheet = ss.getSheetByName(FAVORITES_SHEET_NAME); const data = favSheet.getDataRange().getValues(); let rowIndex = -1; 
-        for (let i = 1; i < data.length; i++) { if (data[i][0] === username && data[i][1] === word) { rowIndex = i + 1; break; } } 
-        if (isAdding && rowIndex === -1) { favSheet.appendRow([username, word, meaning || '自訂單字']); } 
-        else if (!isAdding && rowIndex !== -1) { favSheet.deleteRow(rowIndex); } 
+        lock.waitLock(10000);
+        const favSheet = ss.getSheetByName(FAVORITES_SHEET_NAME);
+        const data = favSheet.getDataRange().getValues();
+        let rowIndex = -1;
+        for (let i = 1; i < data.length; i++) {
+            if (data[i][0] === username && data[i][1] === word) { rowIndex = i + 1; break; }
+        }
+
+        const rawIncoming = String(meaning || '').trim();
+        const sanitizedIncoming = (rawIncoming === '點擊展開 AI 解析') ? '' : rawIncoming;
+
+        if (isAdding && rowIndex === -1) {
+            let finalMeaning = sanitizedIncoming;
+            if (isPlaceholderMeaningBackend(finalMeaning)) {
+                const lookedUp = lookupRealMeaningBackend(word, {});
+                finalMeaning = lookedUp || '自訂單字';
+            }
+            favSheet.appendRow([username, word, finalMeaning]);
+        } else if (isAdding && rowIndex !== -1) {
+            const existingMeaning = String(data[rowIndex - 1][2] || '').trim();
+            if (isPlaceholderMeaningBackend(existingMeaning)) {
+                let updatedMeaning = !isPlaceholderMeaningBackend(sanitizedIncoming) ? sanitizedIncoming : lookupRealMeaningBackend(word, {});
+                if (updatedMeaning && !isPlaceholderMeaningBackend(updatedMeaning)) {
+                    favSheet.getRange(rowIndex, 3).setValue(updatedMeaning);
+                }
+            }
+        } else if (!isAdding && rowIndex !== -1) {
+            favSheet.deleteRow(rowIndex);
+        }
         return { success: true }; 
     } catch (e) { return { success: false, message: e.toString() }; } finally { lock.releaseLock(); } 
 }

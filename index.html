@@ -5476,9 +5476,16 @@
                 const isFav = AppState.vocab.favorites.has(q.word);
                 const cleanWord = getPureWord(q.word);
                 const pureKey = q.pureWord || cleanWord;
+                const rawMeaning = String(q.meaning || '').trim();
+                const isPlaceholderMeaning = !rawMeaning || rawMeaning === '點擊展開 AI 解析';
+                const backMeaningText = rawMeaning || '點擊展開 AI 解析';
+                const backMeaningStyle = isPlaceholderMeaning
+                    ? 'font-size:1.15em; color:var(--text-muted); font-weight:600; margin-bottom:5px;'
+                    : 'font-size:1.5em; margin-bottom:5px;';
+                const favMeaningAttr = isPlaceholderMeaning ? '' : rawMeaning;
                 markWordAsViewed(cleanWord);
 
-                area.innerHTML = `<div class="flashcard-container" id="vbContainer" onclick="this.classList.toggle('flipped')"><div class="flashcard-inner"><div class="flashcard-front"><button class="speak-btn" id="cardSpeakBtn" data-word="${escapeHTML(cleanWord)}" style="position:absolute; top:15px; right:15px;">${uiIcon('volume', 20)}</button><button style="position:absolute; top:15px; left:15px; background:none; border:none; padding:6px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; color:${isFav?'#ef4444':'#94a3b8'};" data-word="${escapeHTML(q.word)}" data-meaning="${escapeHTML(q.meaning || '')}" id="cardFavBtn">${isFav ? uiIcon('heartFilled', 24) : uiIcon('heart', 24)}</button><div class="fc-word">${escapeHTML(cleanWord)}</div><div class="fc-hint">點擊翻面</div></div><div class="flashcard-back" style="overflow-y: auto;"><div class="fc-word" style="font-size:1.5em; margin-bottom:5px;">${escapeHTML(q.meaning)}</div><div id="vbAiBlock" style="margin-top:15px; width:100%; text-align:left; font-size:0.9em; line-height:1.5; display:none;"><div id="vbAiSpinner" style="text-align:center;"><div class="spinner" style="width:25px;height:25px;border-width:2px;"></div></div><div id="vbAiContent" style="display:none; color: var(--text-main);"></div></div><button class="btn btn-secondary" style="margin-top: 15px; padding: 8px 15px; font-size:0.9em; width:auto;" data-pure-word="${escapeHTML(pureKey)}" id="vbAiBtn">${uiIcon('sparkles', 15)}<span>展開 AI 深度解析</span></button></div></div></div>`;
+                area.innerHTML = `<div class="flashcard-container" id="vbContainer" onclick="this.classList.toggle('flipped')"><div class="flashcard-inner"><div class="flashcard-front"><button class="speak-btn" id="cardSpeakBtn" data-word="${escapeHTML(cleanWord)}" style="position:absolute; top:15px; right:15px;">${uiIcon('volume', 20)}</button><button style="position:absolute; top:15px; left:15px; background:none; border:none; padding:6px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; color:${isFav?'#ef4444':'#94a3b8'};" data-word="${escapeHTML(q.word)}" data-meaning="${escapeHTML(favMeaningAttr)}" id="cardFavBtn">${isFav ? uiIcon('heartFilled', 24) : uiIcon('heart', 24)}</button><div class="fc-word">${escapeHTML(cleanWord)}</div><div class="fc-hint">點擊翻面</div></div><div class="flashcard-back" style="overflow-y: auto;"><div class="fc-word" id="vbBackMeaning" style="${backMeaningStyle}">${escapeHTML(backMeaningText)}</div><div id="vbAiBlock" style="margin-top:15px; width:100%; text-align:left; font-size:0.9em; line-height:1.5; display:none;"><div id="vbAiSpinner" style="text-align:center;"><div class="spinner" style="width:25px;height:25px;border-width:2px;"></div></div><div id="vbAiContent" style="display:none; color: var(--text-main);"></div></div><button class="btn btn-secondary" style="margin-top: 15px; padding: 8px 15px; font-size:0.9em; width:auto;" data-pure-word="${escapeHTML(pureKey)}" id="vbAiBtn">${uiIcon('sparkles', 15)}<span>展開 AI 深度解析</span></button></div></div></div>`;
 
                 const speakBtn = document.getElementById('cardSpeakBtn');
                 if (speakBtn) {
@@ -5512,7 +5519,49 @@
         function loadAiForCard(pureWord) { 
             if(!navigator.onLine) return Swal.fire('錯誤', 'AI 字典需要網路', 'error'); 
             const btn = document.getElementById('vbAiBtn'); const block = document.getElementById('vbAiBlock'); const spinner = document.getElementById('vbAiSpinner'); const content = document.getElementById('vbAiContent'); if (!block || !spinner || !content) return; if (btn) btn.style.display = 'none'; block.style.display = 'block'; if (content.innerHTML !== '') return; 
-            apiCall('aiDictionary', { username: AppState.auth.user, word: pureWord }).then(res => { spinner.style.display = 'none'; if (res.success && res.data) { content.innerHTML = `<div style="margin-bottom:8px;"><strong style="display:inline-flex;align-items:center;gap:5px;">${uiIcon('book', 14, 'color:var(--primary-color);')}詞性：</strong> <span style="color:var(--primary-color);">${escapeHTML(res.data.primary)}</span></div><div style="margin-bottom:8px;"><strong style="display:inline-flex;align-items:center;gap:5px;">${uiIcon('refresh', 14, 'color:#10b981;')}衍生：</strong> <span>${escapeHTML(res.data.derived)}</span></div><div style="margin-bottom:8px;"><strong style="display:inline-flex;align-items:center;gap:5px;">${uiIcon('edit', 14, 'color:#8b5cf6;')}範例：</strong> <span style="font-weight:600;">${escapeHTML(res.data.example)}</span></div><div><strong style="color:var(--danger-color);display:inline-flex;align-items:center;gap:5px;">${uiIcon('alertTriangle', 14)}易混淆：</strong> <span style="font-size:0.95em;">${escapeHTML(res.data.confused)}</span></div>${res.cached ? `<div style="text-align:right; font-size:0.75em; color:var(--text-muted); margin-top:6px; display:flex; align-items:center; justify-content:flex-end; gap:4px;">${uiIcon('zap', 12, 'color:#f59e0b;')}快取讀取</div>` : ''}`; content.style.display = 'block'; } else { content.innerHTML = `<span style="color:var(--danger-color);">${escapeHTML(res.message)}</span>`; content.style.display = 'block'; if (btn) btn.style.display = 'block'; } }); 
+            apiCall('aiDictionary', { username: AppState.auth.user, word: pureWord }).then(res => {
+                spinner.style.display = 'none';
+                if (res.success && res.data) {
+                    content.innerHTML = `<div style="margin-bottom:8px;"><strong style="display:inline-flex;align-items:center;gap:5px;">${uiIcon('book', 14, 'color:var(--primary-color);')}詞性：</strong> <span style="color:var(--primary-color);">${escapeHTML(res.data.primary)}</span></div><div style="margin-bottom:8px;"><strong style="display:inline-flex;align-items:center;gap:5px;">${uiIcon('refresh', 14, 'color:#10b981;')}衍生：</strong> <span>${escapeHTML(res.data.derived)}</span></div><div style="margin-bottom:8px;"><strong style="display:inline-flex;align-items:center;gap:5px;">${uiIcon('edit', 14, 'color:#8b5cf6;')}範例：</strong> <span style="font-weight:600;">${escapeHTML(res.data.example)}</span></div><div><strong style="color:var(--danger-color);display:inline-flex;align-items:center;gap:5px;">${uiIcon('alertTriangle', 14)}易混淆：</strong> <span style="font-size:0.95em;">${escapeHTML(res.data.confused)}</span></div>${res.cached ? `<div style="text-align:right; font-size:0.75em; color:var(--text-muted); margin-top:6px; display:flex; align-items:center; justify-content:flex-end; gap:4px;">${uiIcon('zap', 12, 'color:#f59e0b;')}快取讀取</div>` : ''}`;
+                    content.style.display = 'block';
+
+                    const primaryMeaning = String(res.data.primary || '').trim();
+                    if (primaryMeaning && primaryMeaning !== '這不是有效的英文單字！') {
+                        const q = AppState.vocab.letterList && AppState.vocab.letterList[AppState.vocab.cardIndex];
+                        const targetLower = String(pureWord || '').trim().toLowerCase();
+                        const qPureLower = q ? getPureWord(q.pureWord || q.word).toLowerCase() : '';
+                        if (q && qPureLower === targetLower) {
+                            const curM = String(q.meaning || '').trim();
+                            if (!curM || curM === '點擊展開 AI 解析' || curM === '自訂單字') {
+                                q.meaning = primaryMeaning;
+                                if (Array.isArray(AppState.vocab.cache)) {
+                                    AppState.vocab.cache.forEach(c => {
+                                        if (c && c.word === q.word) c.meaning = primaryMeaning;
+                                    });
+                                }
+                                const backEl = document.getElementById('vbBackMeaning');
+                                if (backEl) {
+                                    backEl.textContent = primaryMeaning;
+                                    backEl.style.fontSize = '1.5em';
+                                    backEl.style.color = '';
+                                    backEl.style.fontWeight = '';
+                                }
+                                const favBtn = document.getElementById('cardFavBtn');
+                                if (favBtn) favBtn.dataset.meaning = primaryMeaning;
+
+                                const isGuest = localStorage.getItem('currentUser') === 'Guest' || !AppState.auth.user || AppState.auth.user === '訪客';
+                                if (!isGuest && AppState.vocab.favorites.has(q.word)) {
+                                    apiCall('toggleFavorite', { username: AppState.auth.user, word: q.word, meaning: primaryMeaning, isAdding: true });
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    content.innerHTML = `<span style="color:var(--danger-color);">${escapeHTML(res.message)}</span>`;
+                    content.style.display = 'block';
+                    if (btn) btn.style.display = 'block';
+                }
+            }); 
         }
 
         function updateEssayWordCount() {
